@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useBbNavigate, useRpc, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { toast } from "../../lib/toast";
 import { Icon } from "../../components/Icon";
@@ -169,22 +169,26 @@ export function BoardView({
     patch,
     refresh,
   });
+  /** Whether a bb project is in view: the one project, else the selection (empty for every project). */
+  const inView = useCallback(
+    (id: string) =>
+      projectId !== null ? id === projectId : threadProjectIds.length === 0 || threadProjectIds.includes(id),
+    [projectId, threadProjectIds],
+  );
   const assignees = useMemo(() => {
     const byId = new Map<string, string>();
     for (const card of snapshot?.cards ?? []) {
-      if (card.assignee && (projectId === null || card.projectId === projectId))
-        byId.set(card.assignee.id, card.assignee.name);
+      if (card.assignee && inView(card.projectId)) byId.set(card.assignee.id, card.assignee.name);
     }
     return [...byId].filter(([id]) => id !== viewerId).sort((a, b) => a[1].localeCompare(b[1]));
-  }, [projectId, snapshot, viewerId]);
+  }, [inView, snapshot, viewerId]);
   const linearProjects = useMemo(() => {
     const byId = new Map<string, string>();
     for (const card of snapshot?.cards ?? []) {
-      if (card.linearProject && (projectId === null || card.projectId === projectId))
-        byId.set(card.linearProject.id, card.linearProject.name);
+      if (card.linearProject && inView(card.projectId)) byId.set(card.linearProject.id, card.linearProject.name);
     }
     return [...byId].sort((a, b) => a[1].localeCompare(b[1]));
-  }, [projectId, snapshot]);
+  }, [inView, snapshot]);
   const storedById = useMemo(() => new Map((snapshot?.cards ?? []).map((card) => [card.id, card])), [snapshot]);
   const waitsByThread = useMemo(
     () => new Map((snapshot?.waits ?? []).map((wait) => [wait.threadId, wait])),
@@ -371,9 +375,7 @@ export function BoardView({
     ).catch(() => {});
   };
 
-  const linkedInView = snapshot.projects.filter(
-    (project) => project.linear && (projectId === null || project.projectId === projectId),
-  );
+  const linkedInView = snapshot.projects.filter((project) => project.linear && inView(project.projectId));
   const syncError = linkedInView.find((project) => project.syncError)?.syncError ?? null;
   const lastSynced = linkedInView.reduce<number | null>(
     (oldest, project) =>

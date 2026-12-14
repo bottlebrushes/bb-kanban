@@ -315,7 +315,7 @@ describe("buildLayout", () => {
     });
   });
 
-  it("shows a card's thread from a project outside the selection, but cards no unselected thread", () => {
+  it("shows a card's thread from a project outside the selection, but no unselected project's cards", () => {
     const { columns } = buildLayout({
       snapshot: snapshot({
         columns: [...localColumns("front"), ...localColumns("back")],
@@ -325,10 +325,16 @@ describe("buildLayout", () => {
             linear: { issueId: "i1", identifier: "TRA-1", url: "u" },
           }),
           card("local", "front:Todo", 1, { threadId: "t_backend_local" }),
+          card("other", "back:Todo", 1, { threadId: "t_backend_card" }),
         ],
       }),
-      threads: [thread("t_backend", "back"), thread("t_backend_local", "back"), thread("t_loose", "back")],
-      threadProjectIds: ["front"],
+      threads: [
+        thread("t_backend", "back"),
+        thread("t_backend_local", "back"),
+        thread("t_backend_card", "back"),
+        thread("t_loose", "back"),
+      ],
+      threadProjectIds: ["front", "side"],
       projectId: null,
       projectNames: {},
       isSettled: () => false,
@@ -336,6 +342,7 @@ describe("buildLayout", () => {
     });
     const cards = columns.flatMap((entry) => entry.cards);
     expect(ids(cards).sort()).toEqual(["issue", "local"]);
+    expect(columns.every((column) => !("back" in column.columnIdByProject))).toBe(true);
     expect(cards.find((entry) => entry.card.id === "issue")!.thread?.id).toBe("t_backend");
     expect(cards.find((entry) => entry.card.id === "local")!.thread?.id).toBe("t_backend_local");
   });

@@ -6,10 +6,10 @@ import { BoardView } from "./BoardView";
 /**
  * The board in place of the inbox's shelves, fed from the inbox context so it
  * shares child expansion, settle, and navigation with the list. One selected
- * project shows that project's columns; none or several show every project's,
+ * project shows that project's columns; none or several merge the columns of the projects in view,
  * with pinned projects' cards first in each column. Only the selected
- * projects' threads get cards of their own, but a card shows its linked
- * thread from any project.
+ * projects' cards and threads appear, but a card shows its linked thread
+ * from any project.
  */
 export function InboxBoard({
   scope,

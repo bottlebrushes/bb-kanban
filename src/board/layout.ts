@@ -81,7 +81,10 @@ interface LayoutInput {
    * trace-frontend card often runs in a trace-backend thread.
    */
   threads: readonly PluginSidebarThread[];
-  /** Projects whose threads without a card get one; empty for every project. */
+  /**
+   * Selected projects: only their cards are drawn, and their threads without a
+   * card get one. Empty for every project.
+   */
   threadProjectIds?: readonly string[];
   /** A project id, or null for every project. */
   projectId: string | null;
@@ -271,9 +274,10 @@ export function buildLayout(input: LayoutInput): BoardLayout {
     const thread = threadsById.get(card.threadId);
     return thread === undefined || thread.isArchived;
   };
+  const selected = projectId !== null ? new Set([projectId]) : new Set(input.threadProjectIds ?? []);
   const inScope = allCards.filter(
     (card) =>
-      (projectId === null || card.projectId === projectId) &&
+      (selected.size === 0 || selected.has(card.projectId)) &&
       !threadGone(card) &&
       (input.includeCard?.(card, isPinned(card)) ?? true),
   );
