@@ -190,7 +190,12 @@ function LinearCardChip({
     content = (
       <>
         <span className="shrink-0 whitespace-nowrap tabular-nums text-foreground">{chip.card.linear?.identifier}</span>
-        {isCompactViewport ? null : <span className="min-w-0 truncate">{chip.shortTitle ?? chip.card.title}</span>}
+        {isCompactViewport ? null : (
+          // As the title, the pill has the room for the card's full title.
+          <span className="min-w-0 truncate">
+            {appearance.kind === "title" ? chip.card.title : (chip.shortTitle ?? chip.card.title)}
+          </span>
+        )}
       </>
     );
     label = `Linear card ${chip.card.linear?.identifier} (${chip.column.name}): ${chip.card.title}`;
@@ -205,41 +210,22 @@ function LinearCardChip({
   };
   const showExplorer = threadId !== null && (exploring || chip?.status === "none");
 
-  const trigger =
-    appearance.kind === "title" && chip?.status === "card" ? (
-      // The card as the thread's title: the full title, in the header's own type.
-      <button
-        type="button"
-        aria-label={label}
-        onClick={() => setOpen(true)}
-        className="flex min-w-0 max-w-full items-center gap-2 rounded-md text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-      >
-        <LinearLogo className="shrink-0 text-foreground" />
-        <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">
-          {chip.card.linear?.identifier}
-        </span>
-        <span className="min-w-0 truncate">{chip.card.title}</span>
-      </button>
-    ) : (
-      <button
-        type="button"
-        aria-label={label}
-        onClick={() => setOpen(true)}
-        className={cn(
-          "flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border px-2 text-2xs text-muted-foreground",
-          "hover:bg-accent hover:text-foreground",
-          chip?.status === "none" && "border-dashed",
-        )}
-      >
-        <LinearLogo className={chip?.status === "card" ? "text-foreground" : undefined} />
-        {content}
-      </button>
-    );
-
   return (
     <>
       <Tooltip label={label} side="bottom">
-        {trigger}
+        <button
+          type="button"
+          aria-label={label}
+          onClick={() => setOpen(true)}
+          className={cn(
+            "flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border px-2 text-2xs text-muted-foreground",
+            "hover:bg-accent hover:text-foreground",
+            chip?.status === "none" && "border-dashed",
+          )}
+        >
+          <LinearLogo className={chip?.status === "card" ? "text-foreground" : undefined} />
+          {content}
+        </button>
       </Tooltip>
       {open ? (
         <ChipDialog onClose={close}>
