@@ -1,14 +1,21 @@
 // The Linear card a chat works on, in its header. It reads the board, so the
-// chip and the board always show the same card. Clicking opens the card:
+// header and the board always show the same card. On bb 0.52+ the card takes
+// the place of the thread's title (Linear logo, identifier, the card's title);
+// elsewhere it is a chip among the header actions. Clicking opens the card:
 // status, priority and assignee (each editable), description, Open in Linear,
 // and (for an existing chat) Change card and Unlink. Without a card, where the
-// project works from Linear, it reads "No Linear card" and opens a picker of
-// the board's Linear cards. A card page (a chat not started yet) shows the
+// project works from Linear, a chip reads "No Linear card" and opens a picker
+// of the board's Linear cards. A card page (a chat not started yet) shows the
 // same chip for its card.
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { UrlLink, useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
-import type { ThreadHeaderActionProps } from "../../bb-sdk";
+import { ThreadTitle, UrlLink, useRealtime, useRpc, useSdk } from "@get-bb/plugin-sdk/app";
+import {
+  ThreadTitleText,
+  useSidebarThreads,
+  type ThreadHeaderActionProps,
+  type ThreadHeaderTitleProps,
+} from "../../bb-sdk";
 import { Icon } from "../../components/Icon";
 import { Tooltip } from "../../components/Tooltip";
 import { cn } from "../../lib/utils";
@@ -146,19 +153,31 @@ function CardView({
   );
 }
 
+/**
+ * `chip`: the pill among the header actions. `title`: the card in the place of
+ * the thread's title, showing `fallback` (the thread's own title) while there
+ * is no card. `chip-without-card`: the pill, but only while there is no card,
+ * because the title shows it.
+ */
+type ChipAppearance = { kind: "chip" } | { kind: "chip-without-card" } | { kind: "title"; fallback: ReactNode };
+
 function LinearCardChip({
   subject,
   projectId,
   isCompactViewport,
+  appearance = { kind: "chip" },
 }: {
   subject: ChipSubject;
   projectId: string;
   isCompactViewport: boolean;
+  appearance?: ChipAppearance;
 }) {
   const { chip, error, threadId } = useChipCard(subject, projectId);
   const [open, setOpen] = useState(false);
   const [exploring, setExploring] = useState(false);
 
+  if (appearance.kind === "title" && chip?.status !== "card") return <>{appearance.fallback}</>;
+  if (appearance.kind === "chip-without-card" && chip?.status === "card") return null;
   // Nothing until the server answers, so a project without Linear never flashes a chip.
   if (!error && (chip === null || chip.status === "hidden")) return null;
 
@@ -186,22 +205,41 @@ function LinearCardChip({
   };
   const showExplorer = threadId !== null && (exploring || chip?.status === "none");
 
+  const trigger =
+    appearance.kind === "title" && chip?.status === "card" ? (
+      // The card as the thread's title: the full title, in the header's own type.
+      <button
+        type="button"
+        aria-label={label}
+        onClick={() => setOpen(true)}
+        className="flex min-w-0 max-w-full items-center gap-2 rounded-md text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      >
+        <LinearLogo className="shrink-0 text-foreground" />
+        <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">
+          {chip.card.linear?.identifier}
+        </span>
+        <span className="min-w-0 truncate">{chip.card.title}</span>
+      </button>
+    ) : (
+      <button
+        type="button"
+        aria-label={label}
+        onClick={() => setOpen(true)}
+        className={cn(
+          "flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border px-2 text-2xs text-muted-foreground",
+          "hover:bg-accent hover:text-foreground",
+          chip?.status === "none" && "border-dashed",
+        )}
+      >
+        <LinearLogo className={chip?.status === "card" ? "text-foreground" : undefined} />
+        {content}
+      </button>
+    );
+
   return (
     <>
       <Tooltip label={label} side="bottom">
-        <button
-          type="button"
-          aria-label={label}
-          onClick={() => setOpen(true)}
-          className={cn(
-            "flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border px-2 text-2xs text-muted-foreground",
-            "hover:bg-accent hover:text-foreground",
-            chip?.status === "none" && "border-dashed",
-          )}
-        >
-          <LinearLogo className={chip?.status === "card" ? "text-foreground" : undefined} />
-          {content}
-        </button>
+        {trigger}
       </Tooltip>
       {open ? (
         <ChipDialog onClose={close}>
@@ -230,9 +268,55 @@ function LinearCardChip({
   );
 }
 
-/** Thread header action: the thread's Linear card. */
+/** Thread header action: the thread's Linear card (a bb without the header title slot). */
 export function ThreadLinearCardChip({ threadId, projectId, isCompactViewport }: ThreadHeaderActionProps) {
   return <LinearCardChip subject={{ threadId }} projectId={projectId} isCompactViewport={isCompactViewport} />;
+}
+
+/** Thread header action next to {@link ThreadLinearCardTitle}: only "No Linear card" (or a load error). */
+export function ThreadNoLinearCardChip({ threadId, projectId, isCompactViewport }: ThreadHeaderActionProps) {
+  return (
+    <LinearCardChip
+      subject={{ threadId }}
+      projectId={projectId}
+      isCompactViewport={isCompactViewport}
+      appearance={{ kind: "chip-without-card" }}
+    />
+  );
+}
+
+/** Thread header title: the thread's Linear card, else the thread's own title. */
+export function ThreadLinearCardTitle({ threadId, projectId }: ThreadHeaderTitleProps) {
+  return (
+    <LinearCardChip
+      subject={{ threadId }}
+      projectId={projectId}
+      isCompactViewport={false}
+      appearance={{ kind: "title", fallback: <OwnThreadTitle threadId={threadId} /> }}
+    />
+  );
+}
+
+/**
+ * The title bb itself would show: bb's ThreadTitle for a thread in the
+ * sidebar's live view, else (an archived thread) its title read once.
+ */
+function OwnThreadTitle({ threadId }: { threadId: string }) {
+  const { threads } = useSidebarThreads();
+  const live = threads.some((thread) => thread.id === threadId);
+  const sdk = useSdk();
+  const [title, setTitle] = useState<string | null>(null);
+  useEffect(() => {
+    if (live) return;
+    const controller = new AbortController();
+    sdk.threads.get({ threadId, signal: controller.signal }).then(
+      (thread) => setTitle(thread.title ?? thread.titleFallback ?? null),
+      () => setTitle(null),
+    );
+    return () => controller.abort();
+  }, [live, sdk, threadId]);
+  if (live) return <ThreadTitle threadId={threadId} />;
+  return title === null ? null : <ThreadTitleText title={title} className="min-w-0 truncate" />;
 }
 
 /** A card page's header: the card its chat will be linked to. */

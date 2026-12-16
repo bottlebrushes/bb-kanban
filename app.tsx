@@ -6,11 +6,11 @@ import "./src/theme.css";
 import { ThreadInbox } from "./src/ThreadInbox";
 import { ParentChip } from "./src/ParentChip";
 import { SidebarSettings } from "./src/SidebarSettings";
-import { registerThreadHeaderAction } from "./src/bb-sdk";
+import { registerThreadHeaderAction, registerThreadHeaderTitle } from "./src/bb-sdk";
 import { registerSnoozeCommands } from "./src/lib/snooze-commands";
 import { SubthreadComposer } from "./src/SubthreadComposer";
 import { CARD_PAGE_PATH, CardPage, CardPageHeader } from "./src/board/ui/CardPage";
-import { ThreadLinearCardChip } from "./src/board/ui/LinearCardChip";
+import { ThreadLinearCardChip, ThreadLinearCardTitle, ThreadNoLinearCardChip } from "./src/board/ui/LinearCardChip";
 import { AgentRowStatus, mountAgentRowStatus } from "./src/board/ui/agent-row-status";
 import { openSubthreadComposer } from "./src/useSubthreadComposer";
 
@@ -37,11 +37,17 @@ export default definePluginApp((app) => {
   });
 
   // The Linear card the thread works on, read from the board, so the header
-  // and the board never disagree.
+  // and the board never disagree. Where bb lets a plugin replace the thread
+  // title (0.52+), the card is the title and the action chip only offers
+  // "No Linear card"; older bb keeps its title and shows the card as a chip.
+  const cardIsTitle = registerThreadHeaderTitle(app.slots, {
+    id: "linear-card-title",
+    component: ThreadLinearCardTitle,
+  });
   registerThreadHeaderAction(app.slots, {
     id: "linear-card",
     title: "Linear card",
-    component: ThreadLinearCardChip,
+    component: cardIsTitle ? ThreadNoLinearCardChip : ThreadLinearCardChip,
   });
 
   // Palette commands act on the thread in view, so a thread can be snoozed

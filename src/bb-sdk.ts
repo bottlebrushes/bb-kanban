@@ -42,7 +42,35 @@ export {
   experimental_resolveThreadStatus as resolveThreadStatus,
   // bb's own new-thread composer, for the New subthread dialog.
   experimental_NewThreadComposer as NewThreadComposer,
+  // A raw thread title with its @-mentions resolved, as bb's header shows it.
+  experimental_ThreadTitleText as ThreadTitleText,
 } from "@get-bb/plugin-sdk/app";
+
+/** Props bb passes to a thread header title (bb 0.52). */
+export interface ThreadHeaderTitleProps {
+  threadId: string;
+  projectId: string;
+  environment: { id: string } | null;
+}
+
+interface HeaderTitleSlot {
+  experimental_threadHeaderTitle?(registration: { id: string; component: ComponentType<ThreadHeaderTitleProps> }): void;
+}
+
+/**
+ * bb 0.52 lets a plugin replace the thread title in the header; SDK 0.6.132
+ * predates the slot's types. Returns false on an older bb, which has no such
+ * slot and keeps its own title.
+ */
+export function registerThreadHeaderTitle(
+  slots: PluginAppSlots,
+  registration: { id: string; component: ComponentType<ThreadHeaderTitleProps> },
+): boolean {
+  const slot = (slots as PluginAppSlots & HeaderTitleSlot).experimental_threadHeaderTitle;
+  if (typeof slot !== "function") return false;
+  slot.call(slots, registration);
+  return true;
+}
 
 /** Props bb passes to a thread header action. */
 export interface ThreadHeaderActionProps {
