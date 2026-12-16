@@ -1,7 +1,7 @@
 // The Linear card a chat works on, in its header. It reads the board, so the
-// header and the board always show the same card. On bb 0.52+ the card takes
-// the place of the thread's title (Linear logo, identifier, the card's title);
-// elsewhere it is a chip among the header actions. Clicking opens the card:
+// header and the board always show the same card. On bb 0.52+ a pill with the
+// card's id (Linear logo, identifier) leads the thread's title; elsewhere it
+// is a chip among the header actions. Clicking the pill opens the card:
 // status, priority and assignee (each editable), description, Open in Linear,
 // and (for an existing chat) Change card and Unlink. Without a card, where the
 // project works from Linear, a chip reads "No Linear card" and opens a picker
@@ -190,11 +190,9 @@ function LinearCardChip({
     content = (
       <>
         <span className="shrink-0 whitespace-nowrap tabular-nums text-foreground">{chip.card.linear?.identifier}</span>
-        {isCompactViewport ? null : (
-          // As the title, the pill has the room for the card's full title.
-          <span className="min-w-0 truncate">
-            {appearance.kind === "title" ? chip.card.title : (chip.shortTitle ?? chip.card.title)}
-          </span>
+        {/* Beside the thread's title, the pill holds only the card's id. */}
+        {isCompactViewport || appearance.kind === "title" ? null : (
+          <span className="min-w-0 truncate">{chip.shortTitle ?? chip.card.title}</span>
         )}
       </>
     );
@@ -210,23 +208,35 @@ function LinearCardChip({
   };
   const showExplorer = threadId !== null && (exploring || chip?.status === "none");
 
+  const pill = (
+    <Tooltip label={label} side="bottom">
+      <button
+        type="button"
+        aria-label={label}
+        onClick={() => setOpen(true)}
+        className={cn(
+          "flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border px-2 text-2xs text-muted-foreground",
+          "hover:bg-accent hover:text-foreground",
+          appearance.kind === "title" && "shrink-0",
+          chip?.status === "none" && "border-dashed",
+        )}
+      >
+        <LinearLogo className={chip?.status === "card" ? "text-foreground" : undefined} />
+        {content}
+      </button>
+    </Tooltip>
+  );
+
   return (
     <>
-      <Tooltip label={label} side="bottom">
-        <button
-          type="button"
-          aria-label={label}
-          onClick={() => setOpen(true)}
-          className={cn(
-            "flex h-7 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border px-2 text-2xs text-muted-foreground",
-            "hover:bg-accent hover:text-foreground",
-            chip?.status === "none" && "border-dashed",
-          )}
-        >
-          <LinearLogo className={chip?.status === "card" ? "text-foreground" : undefined} />
-          {content}
-        </button>
-      </Tooltip>
+      {appearance.kind === "title" ? (
+        <span className="flex min-w-0 items-center gap-2">
+          {pill}
+          {appearance.fallback}
+        </span>
+      ) : (
+        pill
+      )}
       {open ? (
         <ChipDialog onClose={close}>
           {chip?.status === "card" && !showExplorer ? (
@@ -271,7 +281,7 @@ export function ThreadNoLinearCardChip({ threadId, projectId, isCompactViewport 
   );
 }
 
-/** Thread header title: the thread's Linear card, else the thread's own title. */
+/** Thread header title: the thread's own title, led by its Linear card's id pill when it has one. */
 export function ThreadLinearCardTitle({ threadId, projectId }: ThreadHeaderTitleProps) {
   return (
     <LinearCardChip
