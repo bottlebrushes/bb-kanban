@@ -122,6 +122,18 @@ describe("sortActiveThreads", () => {
     const waiting = [rows[0], thread({ ...rows[1], indicator: "waiting-for-input" }), rows[2]];
     expect(sortActiveThreads(waiting, "waiting", none).map((row) => row.id)).toEqual(["b", "a", "c"]);
   });
+  it.each(["activity", "waiting", "created"] as const)(
+    "puts quiet queued threads below idle ones in %s order",
+    (mode) => {
+      // q is newest by every key; u is unread and w working with a queue too, so both keep their place.
+      const queued = thread({ id: "q", createdAt: 9, updatedAt: 9, latestAttentionAt: 0, queuedWork: "waiting" });
+      const unread = thread({ ...rows[0], id: "u", queuedWork: "waiting", indicator: "unread-success" });
+      const working = thread({ ...rows[1], id: "w", queuedWork: "waiting", status: "active", indicator: "runtime" });
+      const result = sortActiveThreads([queued, unread, working, rows[2]], mode, none).map((row) => row.id);
+      expect(result.at(-1)).toBe("q");
+      expect(result).toHaveLength(4);
+    },
+  );
   it.each(["manual", "project"] as const)("copies %s order unchanged, questions included", (mode) => {
     const result = sortActiveThreads(asking, mode, new Set(["c"]));
     expect(result).toEqual(asking);

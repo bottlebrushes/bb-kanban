@@ -2,6 +2,7 @@ import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
 import { threadAsksForInput, type ChildStatusKind } from "./child-status";
 import type { OrderUnit } from "./pinned-order";
 import { visibleInboxThreads } from "./inbox";
+import { isThreadWorking } from "./lifecycle";
 
 export const ACTIVE_SORT_MODES = ["manual", "activity", "waiting", "created", "project"] as const;
 export type ActiveSortMode = (typeof ACTIVE_SORT_MODES)[number];
@@ -122,7 +123,10 @@ export function sortsActiveByTime(mode: ActiveSortMode): mode is "activity" | "w
  * question, approval, or prompt, their own or, via `askingParentIds`, a
  * child's) lead the shelf in the mode's order: bb moves neither `updatedAt`
  * nor `latestAttentionAt` when a question arrives, so time alone would leave
- * them wherever their last turn put them. Manual and project order is copied.
+ * them wherever their last turn put them. Threads that only wait on a queued
+ * or scheduled message (the row reads "Queued") trail the shelf: they carry on
+ * by themselves, so they sit below unread and idle threads. Manual and project
+ * order is copied.
  */
 export function sortActiveThreads(
   threads: readonly PluginSidebarThread[],
@@ -132,10 +136,26 @@ export function sortActiveThreads(
   if (!sortsActiveByTime(mode)) return [...threads];
   const asking: PluginSidebarThread[] = [];
   const rest: PluginSidebarThread[] = [];
+  const queued: PluginSidebarThread[] = [];
   for (const thread of [...threads].sort(activeTimeComparator(mode))) {
-    (threadAsksForInput(thread) || askingParentIds.has(thread.id) ? asking : rest).push(thread);
+    if (threadAsksForInput(thread) || askingParentIds.has(thread.id)) asking.push(thread);
+    else if (threadOnlyQueued(thread)) queued.push(thread);
+    else rest.push(thread);
   }
-  return [...asking, ...rest];
+  return [...asking, ...rest, ...queued];
+}
+
+/**
+ * A quiet thread whose only news is a message waiting to send, as
+ * threadShortStatus words "Queued". A running, unread, or failed thread keeps
+ * its place: its row says more than the queue.
+ */
+function threadOnlyQueued(thread: PluginSidebarThread): boolean {
+  return (
+    thread.queuedWork === "waiting" &&
+    !isThreadWorking(thread) &&
+    (thread.indicator === "none" || thread.indicator === "queued-waiting")
+  );
 }
 
 function activeTimeComparator(
