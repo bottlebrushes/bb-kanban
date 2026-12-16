@@ -20,7 +20,7 @@ import { type CardChip, createCardChip } from "./card-chip";
 import { type CardEdits, createCardEdits } from "./card-edits";
 import { createCardNotices } from "./card-notices";
 import { createCardWaits } from "./card-waits";
-import { createExternalAgents, type ExternalAgents } from "./external-agents";
+import { createExternalAgents, type ExternalAgentRpc } from "./external-agents";
 import { checkDoneMove, type ChildCardState } from "./done-guard";
 import {
   createIssue,
@@ -74,7 +74,7 @@ export interface MoveCardInput {
   beforeCardId?: string | null;
 }
 
-export interface BoardHandlers {
+export interface BoardHandlers extends ExternalAgentRpc {
   getBoard(input: Record<string, never>): Promise<BoardSnapshot>;
   createCard(input: CreateCardInput): Promise<BoardCard>;
   updateCard(input: { cardId: string; title?: string; description?: string; priority?: number }): Promise<BoardCard>;
@@ -118,7 +118,6 @@ export interface BoardHandlers {
   chipCandidates: CardChip["chipCandidates"];
   cardOptions: CardEdits["cardOptions"];
   setAssignee: CardEdits["setAssignee"];
-  "board.v1.externalAgent": ExternalAgents["externalAgent"];
 }
 
 export function createBoardServer(bb: BbPluginApi, db: Database.Database): BoardServer {
@@ -834,7 +833,7 @@ export function createBoardServer(bb: BbPluginApi, db: Database.Database): Board
     chipCandidates: chip.chipCandidates,
     cardOptions: edits.cardOptions,
     setAssignee: edits.setAssignee,
-    "board.v1.externalAgent": externalAgents.externalAgent,
+    ...externalAgents.rpc,
   };
 
   bb.background.service("board-linear-sync", {

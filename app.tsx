@@ -11,6 +11,7 @@ import { registerSnoozeCommands } from "./src/lib/snooze-commands";
 import { SubthreadComposer } from "./src/SubthreadComposer";
 import { CARD_PAGE_PATH, CardPage, CardPageHeader } from "./src/board/ui/CardPage";
 import { ThreadLinearCardChip } from "./src/board/ui/LinearCardChip";
+import { AgentRowStatus, mountAgentRowStatus } from "./src/board/ui/agent-row-status";
 import { openSubthreadComposer } from "./src/useSubthreadComposer";
 
 export default definePluginApp((app) => {
@@ -61,6 +62,12 @@ export default definePluginApp((app) => {
       if (threadId !== null) openSubthreadComposer(threadId);
     },
   });
+
+  // A thread whose card an outside agent (auto-daniel) works shows its work
+  // in bb's lists: the content script holds the row-status setter, the overlay
+  // reads the board.
+  app.contentScripts.register({ id: "agent-row-status", mount: mountAgentRowStatus });
+  app.slots.experimental_appOverlay({ id: "agent-row-status", component: AgentRowStatus });
 
   // A board card without a thread: its own route, so back and forward walk
   // between cards, with the card's Linear issue on the title bar.

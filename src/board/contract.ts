@@ -158,6 +158,16 @@ const externalAgentSchema = z
   .strict();
 export type ExternalAgent = z.infer<typeof externalAgentSchema>;
 
+/** A thread whose card an outside agent reports on, and what the agent reports. */
+const agentThreadSchema = z
+  .object({
+    threadId: z.string(),
+    agent: z.string(),
+    status: z.enum(EXTERNAL_AGENT_STATUSES),
+  })
+  .strict();
+export type AgentThread = z.infer<typeof agentThreadSchema>;
+
 /**
  * The whole board in one payload. `projects` holds a row for every bb project
  * that has board state (columns are created lazily: a project with no row uses
@@ -436,6 +446,11 @@ export const boardRpcContract = defineRpcContract({
     output: z
       .object({ columns: z.array(boardColumnSchema), cards: z.array(boardCardSchema), viewerId: z.string().nullable() })
       .strict(),
+  },
+  /** The threads of cards an outside agent reports on, so bb's lists show its work (ui/agent-row-status.tsx). */
+  agentThreads: {
+    input: z.object({}).strict(),
+    output: z.array(agentThreadSchema),
   },
   /**
    * Plugins only: an agent working a Linear card outside bb threads reports

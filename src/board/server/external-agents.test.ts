@@ -1,8 +1,12 @@
+import Database from "better-sqlite3";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import plugin from "../../server";
 import type { BoardSnapshot } from "../contract";
 import { BOARD_CHANNEL } from "../model";
+import { createExternalAgents } from "./external-agents";
+import { BOARD_MIGRATIONS } from "./migrations";
+import { BoardStore } from "./store";
 
 const METHOD = "board.v1.externalAgent";
 const FROM_PLUGIN = { experimental_caller: { kind: "plugin", pluginId: "auto-daniel" } } as const;
@@ -102,5 +106,46 @@ describe("board.v1.externalAgent", () => {
       ),
     ).rejects.toThrow();
     expect(await agentsOf(harness)).toEqual([]);
+  });
+});
+
+describe("agentThreads", () => {
+  function board() {
+    const db = new Database(":memory:");
+    for (const statement of BOARD_MIGRATIONS) db.exec(statement);
+    const store = new BoardStore(db, () => 1_000_000);
+    const columnId = store.ensureColumns("p")[0]!.id;
+    const card = (identifier: string, threadId: string | null) =>
+      store.insertCard({
+        projectId: "p",
+        columnId,
+        title: identifier,
+        threadId,
+        linear: { issueId: `issue-${identifier}`, identifier, url: `https://linear.app/x/${identifier}` },
+      });
+    return { agents: createExternalAgents(db, () => undefined), card };
+  }
+  const fromPlugin = { ...FROM_PLUGIN, experimental_signal: new AbortController().signal };
+  const report = (identifier: string, status: "working" | "waiting" | "failed" | null) => ({
+    identifier,
+    agent: "auto-daniel",
+    status,
+  });
+
+  it("lists the thread of each card an agent reports on, by its Linear identifier, and drops cleared reports", () => {
+    const { agents, card } = board();
+    card("TRA-1", "thr_one");
+    card("TRA-2", "thr_two");
+    card("TRA-3", null);
+    agents.rpc["board.v1.externalAgent"](report("tra-1", "working"), fromPlugin);
+    agents.rpc["board.v1.externalAgent"](report("TRA-2", "waiting"), fromPlugin);
+    agents.rpc["board.v1.externalAgent"](report("TRA-3", "working"), fromPlugin);
+    expect(agents.rpc.agentThreads({})).toEqual([
+      { threadId: "thr_one", agent: "auto-daniel", status: "working" },
+      { threadId: "thr_two", agent: "auto-daniel", status: "waiting" },
+    ]);
+
+    agents.rpc["board.v1.externalAgent"](report("TRA-1", null), fromPlugin);
+    expect(agents.rpc.agentThreads({})).toEqual([{ threadId: "thr_two", agent: "auto-daniel", status: "waiting" }]);
   });
 });
