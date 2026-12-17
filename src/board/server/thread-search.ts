@@ -1,14 +1,21 @@
 // Board search by meaning: the board asks Thread Finder (the thread-finder
 // plugin) which threads a search describes, so a card turns up for what its
-// thread was about, not only for the words on the card.
+// thread was about, not only for the words on the card. Thread Finder has
+// Claude Haiku pick those threads from its best candidates; when Haiku can't
+// be asked, its fast ranking's top threads stand in.
 import type { BbPluginApi, ExperimentalPluginRpcHandlerContext } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 
 const THREAD_FINDER_PLUGIN_ID = "thread-finder";
-/** Thread Finder's best threads for a search, as many as its own search box lists; the cards among them match. */
-const THREAD_LIMIT = 20;
+/** Without Haiku, the cards of Thread Finder's fast top threads match, as many as its search box lists. */
+const FAST_THREAD_LIMIT = 20;
 
-const searchResultSchema = z.object({ hits: z.array(z.object({ threadId: z.string() })) });
+const searchResultSchema = z.object({
+  hits: z.array(z.object({ threadId: z.string() })),
+  ranking: z.enum(["model", "fast"]),
+  /** With model ranking, the leading hits Haiku judged to be what the search describes. */
+  matched: z.number(),
+});
 
 interface ThreadSearchRpc {
   searchThreads(
@@ -24,11 +31,12 @@ export function createThreadSearch(bb: BbPluginApi): ThreadSearchRpc {
         const result = await bb.sdk.plugins.callRpc({
           pluginId: THREAD_FINDER_PLUGIN_ID,
           method: "search",
-          input: { query, limit: THREAD_LIMIT },
+          input: { query, limit: FAST_THREAD_LIMIT, rerank: true },
           outputSchema: searchResultSchema,
           signal: context.experimental_signal,
         });
-        return { threadIds: result.hits.map((hit) => hit.threadId) };
+        const found = result.ranking === "model" ? result.hits.slice(0, result.matched) : result.hits;
+        return { threadIds: found.map((hit) => hit.threadId) };
       } catch (error) {
         // Thread Finder is a separate plugin; without it the board matches card words only.
         bb.log.warn(`board search by meaning failed: ${error instanceof Error ? error.message : String(error)}`);

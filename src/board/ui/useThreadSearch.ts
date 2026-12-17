@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import type { boardRpcContract } from "../contract";
 
-/** Wait this long after the last keystroke before asking Thread Finder. */
-const SEARCH_DEBOUNCE_MS = 150;
+/** Wait this long after the last keystroke before asking Thread Finder, whose answer takes Claude Haiku a second or two. */
+const SEARCH_DEBOUNCE_MS = 500;
 const NO_THREADS: ReadonlySet<string> = new Set();
 
 /**
