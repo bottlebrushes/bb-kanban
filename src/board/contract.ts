@@ -447,6 +447,11 @@ export const boardRpcContract = defineRpcContract({
       .object({ columns: z.array(boardColumnSchema), cards: z.array(boardCardSchema), viewerId: z.string().nullable() })
       .strict(),
   },
+  /** Threads Thread Finder ranks for a board search, best first (server/thread-search.ts); empty without it. */
+  searchThreads: {
+    input: z.object({ query: z.string().trim().min(1).max(500) }).strict(),
+    output: z.object({ threadIds: z.array(z.string()) }).strict(),
+  },
   /** The threads of cards an outside agent reports on, so bb's lists show its work (ui/agent-row-status.tsx). */
   agentThreads: {
     input: z.object({}).strict(),

@@ -435,10 +435,18 @@ describe("cardPassesFilters", () => {
     linear: { issueId: "i2", identifier: "TRA-2", url: "u" },
     assignee: { id: "lucas", name: "Lucas" },
   });
-  const pick = (assignee: string, search: string, linearProject = "all") =>
+  const pick = (assignee: string, search: string, linearProject = "all", threadFound = false) =>
     [mine, theirs]
-      .filter((item) => cardPassesFilters(item, { assignee, linearProject, viewerId: "me", search, threadTitle: null }))
+      .filter((item) =>
+        cardPassesFilters(item, { assignee, linearProject, viewerId: "me", search, threadTitle: null, threadFound }),
+      )
       .map((item) => item.id);
+
+  it("keeps a card whose thread Thread Finder found without its words, inside the other filters", () => {
+    expect(pick("all", "dev boxes credentials", "all", true)).toEqual(["mine", "theirs"]);
+    expect(pick("me", "dev boxes credentials", "all", true)).toEqual(["mine"]);
+    expect(pick("all", "dev boxes credentials", "project:lp1", true)).toEqual(["mine"]);
+  });
 
   it("searches only within the assignee filter", () => {
     expect(pick("me", "sender")).toEqual(["mine"]);

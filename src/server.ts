@@ -25,6 +25,7 @@ import { createServerThreadProjects, THREAD_PROJECTS_MIGRATION } from "./server-
 import { createServerSubthreads } from "./server-subthreads";
 import { createServerPendingSettle, PENDING_SETTLES_MIGRATION } from "./server-pending-settle";
 import { BOARD_MIGRATIONS, createBoardServer } from "./board/server";
+import { createThreadSearch } from "./board/server/thread-search";
 import { boardRpcContract } from "./board/contract";
 
 export type { StoredLifecycleRow } from "./server-lifecycle";
@@ -207,7 +208,7 @@ export default async function plugin(bb: BbPluginApi) {
     ...createServerSubthreads(ctx),
     getRuntimeOverlays: createRuntimeOverlayLookup(ctx.bb),
   });
-  ctx.bb.rpc.register(boardRpcContract, board.handlers);
+  ctx.bb.rpc.register(boardRpcContract, { ...board.handlers, ...createThreadSearch(ctx.bb) });
   ctx.bb.cli.register(
     createServerCli(
       lifecycle,

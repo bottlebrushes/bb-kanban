@@ -21,6 +21,7 @@ import { CARD_PAGE_PATH } from "./CardPage";
 import { ToolbarSelect } from "./ToolbarSelect";
 import { NewCardForm } from "./NewCardForm";
 import { useColumnMove } from "./useColumnMove";
+import { useThreadSearch } from "./useThreadSearch";
 
 type Dialog = {
   kind: "block" | "parent" | "duplicate" | "link" | "rename" | "linearProject" | "delete";
@@ -99,6 +100,7 @@ export function BoardView({
   const [syncing, setSyncing] = useState(false);
   const [search, setSearch] = useState("");
   const searching = search.trim().length > 0;
+  const foundThreadIds = useThreadSearch(search);
   const threadsById = useMemo(() => new Map(threads.map((thread) => [thread.id, thread])), [threads]);
 
   const projectNames = useMemo(
@@ -128,6 +130,7 @@ export function BoardView({
                 viewerId,
                 search,
                 threadTitle: thread ? threadDisplayTitle(thread) : null,
+                threadFound: searching && card.threadId !== null && foundThreadIds.has(card.threadId),
               });
             },
             hiddenColumns: filters.hiddenColumns,
@@ -146,6 +149,7 @@ export function BoardView({
       filters.linearProject,
       filters.pinnedCards,
       filters.sort,
+      foundThreadIds,
       isSettled,
       pinnedProjectIds,
       projectId,

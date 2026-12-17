@@ -47,7 +47,11 @@ export function cardMatchesSearch(card: BoardCard, query: string, threadTitle: s
   return terms.every((term) => startsWord(haystack, term));
 }
 
-/** Whether a card is drawn: it passes the assignee and Linear project filters and matches the search. */
+/**
+ * Whether a card is drawn: it passes the assignee and Linear project filters
+ * and matches the search by its words or, through Thread Finder, by what its
+ * thread was about (`threadFound`).
+ */
 export function cardPassesFilters(
   card: BoardCard,
   filter: {
@@ -56,6 +60,7 @@ export function cardPassesFilters(
     viewerId: string | null;
     search: string;
     threadTitle: string | null;
+    threadFound: boolean;
   },
 ): boolean {
   const projectMatches =
@@ -66,6 +71,6 @@ export function cardPassesFilters(
   return (
     projectMatches &&
     assigneeMatches(card, filter.assignee, filter.viewerId) &&
-    cardMatchesSearch(card, filter.search, filter.threadTitle)
+    (filter.threadFound || cardMatchesSearch(card, filter.search, filter.threadTitle))
   );
 }
