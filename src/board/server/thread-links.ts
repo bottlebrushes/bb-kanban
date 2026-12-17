@@ -1,9 +1,8 @@
-// A thread's board link as the user or the board last set it, kept apart from
-// `board_cards.thread_id` so it outlives the card's link: an archived thread
-// frees its card, and unarchiving it links the same card again. A NULL issue
-// means the user unlinked the thread; branch and first-message detection then
-// leave it alone. `project_id` is the thread's bb project, so the header chip
-// knows which projects work from Linear.
+// The Linear issue each thread was last linked to, kept apart from
+// `board_cards.thread_id` so it outlives the link: an archived thread frees
+// its card. `project_id` is the thread's bb project, so the header chip knows
+// which projects work from Linear. A NULL issue (imported from the Linear Card
+// plugin's "unlinked") does not count as working from Linear.
 import type Database from "better-sqlite3";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
@@ -25,8 +24,6 @@ const IMPORTED_KEY = "imported-linear-card-links";
 const METADATA_BATCH = 200;
 
 export interface ThreadLinks {
-  /** The thread's remembered link: an issue, null when unlinked, undefined when never set. */
-  remembered(threadId: string): string | null | undefined;
   /** Remember the issue a thread was linked to; projectId saves a lookup when the caller has it. */
   remember(threadId: string, identifier: string | null, projectId?: string): Promise<void>;
   /** Whether any thread in this bb project has worked on a Linear issue. */
@@ -34,7 +31,7 @@ export interface ThreadLinks {
   /**
    * Linear Card's per-thread links (before it merged into the board) become
    * board links: the issue it showed, or its "unlinked" choice. Called per
-   * page of the first full pass over open threads, before they are reconciled.
+   * page of the first full pass over open threads.
    */
   importLinearCardLinks(threads: ReadonlyArray<{ id: string; projectId: string }>): Promise<void>;
   /** The full pass imported every open thread; later passes skip the import. */
@@ -79,10 +76,6 @@ export function createThreadLinks(bb: BbPluginApi, db: Database.Database): Threa
   }
 
   return {
-    remembered(threadId) {
-      const row = get.get(threadId);
-      return row ? row.linear_identifier : undefined;
-    },
     async remember(threadId, identifier, projectId) {
       upsert.run(threadId, projectId ?? (await projectOf(threadId)), identifier);
     },

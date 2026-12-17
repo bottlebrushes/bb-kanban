@@ -33,7 +33,6 @@ import {
   fetchTeamProjects,
   fetchTeamsAndProjects,
   fetchViewer,
-  identifierFromBranch,
   updateIssue,
 } from "./linear";
 import { registerAgentTools } from "./agent-tools";
@@ -46,11 +45,6 @@ import { createTitleSync } from "./title-sync";
 export { BOARD_MIGRATIONS } from "./migrations";
 
 const SYNC_INTERVAL_MS = 20_000;
-
-/** A thread's first `client/turn/requested` event, as far as the board reads it. */
-const firstMessageEventSchema = z.object({
-  input: z.array(z.object({ text: z.string().optional() }).passthrough()),
-});
 
 export interface BoardServer {
   handlers: BoardHandlers;
@@ -149,7 +143,6 @@ export function createBoardServer(bb: BbPluginApi, db: Database.Database): Board
     }
     return viewer;
   }
-  const branchByEnvironment = new Map<string, string | null>();
 
   const publish = () => bb.realtime.publish(BOARD_CHANNEL, {});
   waits.register();
@@ -495,11 +488,7 @@ export function createBoardServer(bb: BbPluginApi, db: Database.Database): Board
       }
     }
     const linked = store.updateCard(card.id, { thread_id: input.threadId });
-    if (card.thread_id && card.thread_id !== input.threadId) {
-      await notices.withdrawNotices(card.thread_id);
-      // Unlinked on purpose: branch and first-message detection must not link it back.
-      if (card.linear_identifier) await threadLinks.remember(card.thread_id, null);
-    }
+    if (card.thread_id && card.thread_id !== input.threadId) await notices.withdrawNotices(card.thread_id);
     if (input.threadId && card.linear_identifier) await threadLinks.remember(input.threadId, card.linear_identifier);
     await titles.syncLinked(linked);
     publish();
@@ -575,91 +564,13 @@ export function createBoardServer(bb: BbPluginApi, db: Database.Database): Board
     return store.toProject(store.project(input.projectId));
   }
 
-  /** First message of each thread, read once: it never changes. */
-  const firstMessageByThread = new Map<string, string>();
-  async function firstMessage(threadId: string): Promise<string> {
-    const cached = firstMessageByThread.get(threadId);
-    if (cached !== undefined) return cached;
-    const [event] = await bb.sdk.threads.events.list({
-      threadId,
-      types: ["client/turn/requested"],
-      order: "asc",
-      limit: "1",
-    });
-    const parsed = firstMessageEventSchema.safeParse(event?.data);
-    const text = parsed.success ? parsed.data.input.map((part) => part.text ?? "").join("\n") : "";
-    firstMessageByThread.set(threadId, text);
-    return text;
-  }
-
-  /** The card an unlinked thread works on, or undefined; only cards no other thread holds. */
-  async function cardForThread(thread: {
-    id: string;
-    environmentId: string | null;
-    parentThreadId?: string | null;
-  }): Promise<CardRow | undefined> {
-    const free = (identifier: string | null | undefined) => {
-      const card = identifier ? store.cardByIdentifier(identifier) : undefined;
-      return card && !card.thread_id ? card : undefined;
-    };
-    // 1. An issue key in the branch name, for any team linked to the board.
-    if (thread.environmentId) {
-      if (!branchByEnvironment.has(thread.environmentId)) {
-        const environment = await bb.sdk.environments.get({ environmentId: thread.environmentId });
-        branchByEnvironment.set(thread.environmentId, environment.branchName ?? null);
-      }
-      const branch = branchByEnvironment.get(thread.environmentId);
-      for (const project of store.linkedProjects()) {
-        const card = branch ? free(identifierFromBranch(branch, project.linear_team_key ?? "")) : undefined;
-        if (card) return card;
-      }
-    }
-    const message = (await firstMessage(thread.id)).toUpperCase();
-    const keys = [...message.matchAll(/\b[A-Z][A-Z0-9]*-\d+\b/gu)].map((match) => match[0]);
-    // 2. A subthread a card's agent started for one of that card's sub-items:
-    // it shares the parent's branch, and its first message names the sub-item.
-    const parentCard = thread.parentThreadId ? store.cardByThread(thread.parentThreadId) : undefined;
-    if (parentCard) {
-      const sub = keys.map(free).find((card) => card?.parent_card_id === parentCard.id);
-      if (sub) return sub;
-    }
-    // 3. The issue the first line names ("TRA-123: …", "Own PR 12 (Linear
-    // TRA-123 …)"): only the first key, and only on that line, so a mention
-    // further down links nothing.
-    const firstLine = message.split("\n", 1)[0] ?? "";
-    return free(firstLine.match(/\b[A-Z][A-Z0-9]*-\d+\b/u)?.[0]);
-  }
-
   /**
-   * Link a thread that has no card yet: to the issue it was last linked to
-   * when that card is free, else to what cardForThread detects, unless the
-   * user unlinked it. Returns whether the board changed.
+   * Free Linear cards whose thread is no longer open, in every project: an
+   * issue's work can live in another repo's project. The board never links a
+   * thread to a card by itself; the thread's agent (board_link_card), the card
+   * page, the header chip, or a person does.
    */
-  async function reconcileThread(thread: {
-    id: string;
-    projectId: string;
-    environmentId: string | null;
-    parentThreadId?: string | null;
-  }): Promise<boolean> {
-    if (!store.linkedProjects().length) return false;
-    const remembered = threadLinks.remembered(thread.id);
-    const current = store.cardByThread(thread.id);
-    if (current) {
-      // A link made before links were remembered is remembered on its next pass.
-      if (current.linear_identifier && remembered === undefined)
-        await threadLinks.remember(thread.id, current.linear_identifier, thread.projectId);
-      return false;
-    }
-    if (remembered === null) return false;
-    const card = remembered === undefined ? await cardForThread(thread) : store.cardByIdentifier(remembered);
-    if (!card?.linear_identifier || card.thread_id) return false;
-    store.updateCard(card.id, { thread_id: thread.id }, false);
-    await threadLinks.remember(thread.id, card.linear_identifier, thread.projectId);
-    return true;
-  }
-
-  /** Reconcile every open thread, in every project: an issue's work can live in another repo's project. */
-  async function reconcileAllThreads() {
+  async function freeClosedThreadCards() {
     let changed = false;
     let imported = true;
     const open = new Set<string>();
@@ -669,14 +580,7 @@ export function createBoardServer(bb: BbPluginApi, db: Database.Database): Board
         imported = false;
         bb.log.warn(`Linear Card link import failed: ${error instanceof Error ? error.message : String(error)}`);
       });
-      for (const thread of page) {
-        open.add(thread.id);
-        try {
-          if (await reconcileThread(thread)) changed = true;
-        } catch (error) {
-          bb.log.warn(`board link for ${thread.id} failed: ${error instanceof Error ? error.message : String(error)}`);
-        }
-      }
+      for (const thread of page) open.add(thread.id);
       if (page.length < 500) break;
     }
     if (imported) await threadLinks.finishLinearCardImport();
@@ -695,10 +599,10 @@ export function createBoardServer(bb: BbPluginApi, db: Database.Database): Board
 
   // An archived (or deleted) thread no longer works on its card: the Linear
   // card stays where it is, but without the thread, so it reads "Needs agent"
-  // and opens its card page. The thread's link stays remembered, so
-  // unarchiving the thread relinks it the next time it works. Board notices
-  // still queued for an archived thread are withdrawn: delivered after an
-  // unarchive, they would state a column the card has since left.
+  // and opens its card page. Unarchiving the thread does not link it again.
+  // Board notices still queued for an archived thread are withdrawn:
+  // delivered after an unarchive, they would state a column the card has
+  // since left.
   for (const event of ["thread.archived", "thread.deleted"] as const) {
     bb.events.on(event, ({ thread }) => {
       if (event === "thread.archived") void notices.withdrawNotices(thread.id);
@@ -710,17 +614,16 @@ export function createBoardServer(bb: BbPluginApi, db: Database.Database): Board
     });
   }
 
-  // A thread starting work is reconciled now, not at the next full sync, and
-  // a new link names it after its card. Its card stays in its column: only
-  // the thread (or a person) moves it.
+  // A linked thread starting work carries a rename made while it was idle to
+  // its card. Its card stays in its column: only the thread (or a person) moves it.
   bb.events.on("thread.active", ({ thread }) => {
     void (async () => {
-      const linked = await reconcileThread(thread);
       const card = store.cardByThread(thread.id);
-      const renamed = card ? await titles.syncCard(card, thread.title) : false;
-      if (linked || renamed) publish();
+      if (card && (await titles.syncCard(card, thread.title))) publish();
     })().catch((error: unknown) => {
-      bb.log.warn(`board link for ${thread.id} failed: ${error instanceof Error ? error.message : String(error)}`);
+      bb.log.warn(
+        `board title sync for ${thread.id} failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
     });
   });
   // A deferred shipped archive runs as soon as the thread reports idle.
@@ -766,7 +669,7 @@ export function createBoardServer(bb: BbPluginApi, db: Database.Database): Board
       for (const transition of transitions)
         await notices.notifyCardMove(transition.card, transition.from, transition.to);
       if (result.full) {
-        await reconcileAllThreads();
+        await freeClosedThreadCards();
         await notices.archiveShippedCards(projectId);
       }
       if (result.full || result.applied > 0 || result.removed > 0 || project.sync_error !== null) publish();

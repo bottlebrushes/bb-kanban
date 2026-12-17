@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import plugin from "../../server";
 import type { BoardCard, BoardSnapshot } from "../contract";
-import { identifierFromBranch, statesToColumns, type LinearIssue } from "./linear";
+import { statesToColumns, type LinearIssue } from "./linear";
 import { BOARD_MIGRATIONS } from "./migrations";
 import { BoardStore, positionBefore } from "./store";
 import { applyIssues } from "./sync";
@@ -178,12 +178,6 @@ describe("Linear mapping", () => {
       "Canceled:canceled",
       "Duplicate:canceled",
     ]);
-  });
-
-  it("finds the team's issue in a branch name only", () => {
-    expect(identifierFromBranch("daniel/tra-2749-fix-chat", "TRA")).toBe("TRA-2749");
-    expect(identifierFromBranch("bb/feat-abc-12-thing", "TRA")).toBeNull();
-    expect(identifierFromBranch("release-2024", "TRA")).toBeNull();
   });
 });
 
@@ -710,7 +704,7 @@ describe("board RPC and agent tools", () => {
     expect(after.find((candidate) => candidate.id === waiting.id)!.columnId).toBe(todo.id);
   });
 
-  it("links threads to cards, remembers the link across archive, and keeps an unlink", async () => {
+  it("links a thread to a card only when asked, never from its first message or after an unarchive", async () => {
     let next = 0;
     const firstMessages: Record<string, string> = {};
     const { harness, board } = await load({
@@ -769,14 +763,16 @@ describe("board RPC and agent tools", () => {
     const threadOf = async (cardId: string) =>
       (await board()).cards.find((candidate) => candidate.id === cardId)!.threadId;
     const chipOf = (threadId: string) => harness.behavior.callRpc("chipCard", { threadId, projectId: "p" });
-    // A subthread names its sub-item anywhere; a mention below the first line links nothing.
-    await emit("thr_stray", `Tidy the logs\n\nRelated: ${elsewhere.linear!.identifier}`);
+    // Naming an issue on the first line, or a sub-item in a card agent's subthread, links nothing.
     await emit("thr_sub", `You own Linear ${epic.linear!.identifier} work: ${sub.linear!.identifier} ("Sub-item")`);
-    await vi.waitFor(async () => expect(await threadOf(sub.id)).toBe("thr_sub"));
+    await emit("thr_own", `${elsewhere.linear!.identifier}: how does this work?`, null);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(await threadOf(sub.id)).toBeNull();
     expect(await threadOf(elsewhere.id)).toBeNull();
-    // Any thread whose first message opens with an issue gets that card, and its chip shows it.
-    await emit("thr_own", `Own and finish PR 12 (Linear ${elsewhere.linear!.identifier})`, null);
-    await vi.waitFor(async () => expect(await threadOf(elsewhere.id)).toBe("thr_own"));
+    expect(await chipOf("thr_own")).toEqual({ status: "none" });
+    // An explicit link does, and the chip shows it.
+    await harness.behavior.callRpc("linkThread", { cardId: elsewhere.id, threadId: "thr_own" });
+    expect(await threadOf(elsewhere.id)).toBe("thr_own");
     expect(await chipOf("thr_own")).toMatchObject({ status: "card", card: { id: elsewhere.id } });
     // Changing the chip's card replaces the thread's card only when asked to.
     const spare = await create("Spare");
@@ -786,17 +782,14 @@ describe("board RPC and agent tools", () => {
     await harness.behavior.callRpc("linkThread", { cardId: spare.id, threadId: "thr_own", replace: true });
     expect(await threadOf(spare.id)).toBe("thr_own");
     expect(await threadOf(elsewhere.id)).toBeNull();
-    // Archiving frees the card; working again relinks the chosen card, not the one the first message names.
+    // Archiving frees the card, and the thread working again after an unarchive does not take it back.
     await harness.behavior.emitThreadEvent("thread.archived", {
       thread: makeThreadResponse({ id: "thr_own", projectId: "p", archivedAt: 1 }),
     });
     await vi.waitFor(async () => expect(await threadOf(spare.id)).toBeNull());
-    await emit("thr_own", "", null);
-    await vi.waitFor(async () => expect(await threadOf(spare.id)).toBe("thr_own"));
-    // An unlink sticks: the first message no longer links the thread, and its chip offers a card.
-    await harness.behavior.callRpc("linkThread", { cardId: spare.id, threadId: null });
-    await emit("thr_own", "", null);
+    await emit("thr_own", `${spare.linear!.identifier}: back to it`, null);
     await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(await threadOf(spare.id)).toBeNull();
     expect(await threadOf(elsewhere.id)).toBeNull();
     expect(await chipOf("thr_own")).toEqual({ status: "none" });
   });

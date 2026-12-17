@@ -410,12 +410,3 @@ export async function deleteRelation(client: LinearClient, relationId: string) {
   );
   if (!data.issueRelationDelete!.success) throw new Error("Linear rejected removing the relation");
 }
-
-/** First `<teamKey>-123` in a branch name. */
-export function identifierFromBranch(branchName: string, teamKey: string): string | null {
-  const key = teamKey.toUpperCase();
-  for (const match of branchName.matchAll(/(?:^|[^A-Za-z0-9])([A-Za-z][A-Za-z0-9]{0,9})-(\d{1,7})(?![0-9])/gu)) {
-    if (match[1]!.toUpperCase() === key) return `${key}-${match[2]}`;
-  }
-  return null;
-}

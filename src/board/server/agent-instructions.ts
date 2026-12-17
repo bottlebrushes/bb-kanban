@@ -66,7 +66,7 @@ export function boardInstructions(
   const example = `${boards.find((board) => board.linear_team_key)?.linear_team_key ?? "TRA"}-123`;
   const own = card
     ? `Your thread's card: ${card.linear_identifier ?? card.id} "${card.title}", now in "${store.column(card.column_id).name}".`
-    : `Find your thread's card with board_get_card (or \`bb sidebar board show\`). When the task names a different card (an issue key such as ${example}, or its Linear URL), claim that one first with board_link_card.`;
+    : `This thread has no card, and the board never links one by itself: deciding is yours. When this thread's task is to do a card's work (an issue key such as ${example}, or its Linear URL, that you are asked to build, fix, ship, or finish), claim that card first with board_link_card. Leave the thread unlinked when it only asks about, searches for, or reviews a card: linking renames this thread after the card, and a card in a shipped column archives the thread it is linked to.`;
   return [
     "## bb board: keep your card current",
     "The user follows this work on the bb board, so a thread that works a card keeps the card's column current. Use the board_* tools, or the same moves with `bb sidebar board` (show, link, move).",
