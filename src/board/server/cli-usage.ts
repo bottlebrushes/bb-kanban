@@ -8,7 +8,8 @@ export const BOARD_CLI_USAGE = `  board list [--all] [--column <name>]   Cards i
   board project <cardRef> <linear project name|->  Assign, change, or clear a card's Linear project.
   board create <title...> [--project <projectId>] [--column <name>] [--parent <cardRef>] [--blocked-by <cardRef>]
   board move <cardRef> <column...>       Move a card to a column (name, case-insensitive). A Done
-                                         column is refused while a child card is not Done/Canceled.
+                                         column is refused while a child card is not Done/Canceled
+                                         or a child thread of the card's thread still works.
   board block <cardRef> <blockerRef>     Mark <cardRef> blocked by <blockerRef>.
   board unblock <cardRef> <blockerRef>   Remove that blocking relation.
   board parent <cardRef> <parentRef|->   Make a card a sub-item of another, or clear it.

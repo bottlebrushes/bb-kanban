@@ -11,25 +11,18 @@
 // announced, and the thread archived, only after Linear confirms the issue is
 // in a shipped state right then.
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import { type BoardThread, createChildThreads, isThreadWorking } from "./child-threads";
 import { fetchIssueStateId, type LinearClient } from "./linear";
 import type { BoardStore, CardRow, ColumnRow } from "./store";
 
 /** How every board notice to a thread starts; only these are ever withdrawn. */
 const NOTICE_PREFIXES = ["[board] ", "[bb board] "];
 
-type BoardThread = Awaited<ReturnType<BbPluginApi["sdk"]["threads"]["get"]>>;
-
-const isThreadWorking = (thread: BoardThread) =>
-  thread.status === "active" ||
-  thread.status === "pending" ||
-  thread.status === "starting" ||
-  thread.status === "stopping" ||
-  ("hasPendingInteraction" in thread && thread.hasPendingInteraction) ||
-  !["idle", "error"].includes(thread.runtime.displayStatus);
-
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function createCardNotices(bb: BbPluginApi, store: BoardStore, linear: LinearClient) {
+  const childThreads = createChildThreads(bb, store);
+
   /** Queue a notice behind the thread's running turn, or start a turn. */
   async function sendNotice(threadId: string, text: string) {
     await bb.sdk.threads.send({
@@ -108,6 +101,12 @@ export function createCardNotices(bb: BbPluginApi, store: BoardStore, linear: Li
     if (isThreadWorking(latest)) return;
     if (store.pendingArchive(card.id)?.requested_at !== null) return;
     try {
+      // TRA-4498: bb archives a thread's children with it. A card that reached
+      // a shipped column outside the board (Linear, the pipeline) skipped the
+      // Done guard, so its still-working child threads move up a level first.
+      const moved = await childThreads.detachOpenChildren(threadId, latest.parentThreadId);
+      if (moved.length)
+        bb.log.info(`kept working child threads ${moved.join(", ")} open while archiving shipped ${threadId}`);
       await bb.sdk.threads.archive({ threadId });
       store.markArchiveRequested(card.id);
     } catch (error) {
@@ -157,5 +156,5 @@ export function createCardNotices(bb: BbPluginApi, store: BoardStore, linear: Li
     }
   }
 
-  return { sendNotice, withdrawNotices, archiveShippedCard, notifyCardMove, archiveShippedCards };
+  return { sendNotice, withdrawNotices, archiveShippedCard, notifyCardMove, archiveShippedCards, childThreads };
 }

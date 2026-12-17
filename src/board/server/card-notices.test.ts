@@ -29,6 +29,9 @@ async function load() {
   const thread = { status: "active" as "active" | "idle", archivedAt: null as number | null };
   const queue: QueuedRow[] = [];
   const archive = vi.fn(async () => ({ ok: true }));
+  /** One child thread of THREAD, once `id` is set (TRA-4498). */
+  const child = { id: null as string | null, status: "idle" as "active" | "idle" };
+  const update = vi.fn(async () => ({ ok: true }));
   const issueNode = () => ({
     id: "iss_1",
     identifier: "TRA-1",
@@ -92,9 +95,28 @@ async function load() {
         ],
       },
       threads: {
-        list: async () => [makeThreadResponse({ id: THREAD, projectId: "p" })],
+        list: async (args?: { parentThreadId?: string }) =>
+          args?.parentThreadId === undefined
+            ? [makeThreadResponse({ id: THREAD, projectId: "p" })]
+            : args.parentThreadId === THREAD && child.id
+              ? [makeThreadResponse({ id: child.id, projectId: "p", parentThreadId: THREAD })]
+              : [],
         get: async ({ threadId }: { threadId: string }) =>
-          makeThreadResponse({ id: threadId, projectId: "p", status: thread.status, archivedAt: thread.archivedAt }),
+          threadId === child.id
+            ? makeThreadResponse({ id: threadId, projectId: "p", title: "Child work", status: child.status })
+            : makeThreadResponse({
+                id: threadId,
+                projectId: "p",
+                status: thread.status,
+                archivedAt: thread.archivedAt,
+              }),
+        experimental_listDescendants: async ({ threadIds }: { threadIds: readonly string[] }) => ({
+          threads: threadIds.map((threadId) => ({
+            threadId,
+            descendantIds: threadId === THREAD && child.id ? [child.id] : [],
+          })),
+        }),
+        update,
         send: async ({ threadId, input }: { threadId: string; input: QueuedRow["content"] }) => {
           if (thread.status === "idle") return { ok: true, delivery: "sent" };
           const row = { id: `qmsg_${queue.length + 1}`, threadId, originPluginId: "bb-sidebar", content: input };
@@ -138,7 +160,7 @@ async function load() {
       lastAssistantText: null,
     });
   };
-  return { harness, board, card, column, move, queue, queued, idle, linear, thread, archive };
+  return { harness, board, card, column, move, queue, queued, idle, linear, thread, archive, child, update };
 }
 
 describe("board notices to a card's thread", () => {
@@ -201,6 +223,34 @@ describe("board notices to a card's thread", () => {
     linear.state = "s_done";
     await idle();
     await vi.waitFor(() => expect(archive).toHaveBeenCalledWith({ threadId: THREAD }));
+  });
+
+  it("TRA-4498 refuses Done while a child thread still works, and allows it once the child is idle", async () => {
+    const { board, card, column, move, child, archive } = await setup();
+    child.id = "thr_child";
+    child.status = "active";
+    await expect(move("Done")).rejects.toThrow(
+      'Cannot move TRA-1 to Done: 1 child card is not Done or Canceled. Finish or cancel them first:\n- (no card) "Child work" [thread working] @thread:thr_child',
+    );
+    expect((await board()).cards.find((candidate) => candidate.id === card.id)!.columnId).toBe(column("Todo"));
+    child.status = "idle";
+    await move("Done");
+    expect((await board()).cards.find((candidate) => candidate.id === card.id)!.columnId).toBe(column("Done"));
+    expect(archive).not.toHaveBeenCalled();
+  });
+
+  it("TRA-4498 moves a working child thread out from under a parent Linear ships, then archives the parent", async () => {
+    const { harness, idle, linear, archive, child, update } = await setup();
+    child.id = "thr_child";
+    child.status = "active";
+    // Someone moves the issue to Done in Linear: the board's Done guard never runs.
+    linear.listed = true;
+    linear.syncState = linear.state = "s_done";
+    await harness.behavior.callRpc("syncNow", {});
+    await idle();
+    await vi.waitFor(() => expect(archive).toHaveBeenCalledWith({ threadId: THREAD }));
+    expect(update).toHaveBeenCalledWith({ threadId: "thr_child", parentThreadId: null });
+    expect(update.mock.invocationCallOrder[0]).toBeLessThan(archive.mock.invocationCallOrder[0]!);
   });
 
   it("does not announce a synced move into Done that Linear has already left", async () => {

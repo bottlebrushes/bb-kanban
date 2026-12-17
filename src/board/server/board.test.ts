@@ -370,6 +370,9 @@ describe("board RPC and agent tools", () => {
         threads: {
           list: async () => [],
           get: async ({ threadId }) => makeThreadResponse({ id: threadId, projectId: "p", title: "Fix login" }),
+          experimental_listDescendants: async ({ threadIds }: { threadIds: readonly string[] }) => ({
+            threads: threadIds.map((threadId) => ({ threadId, descendantIds: [] })),
+          }),
           ...options.threads,
         },
       },

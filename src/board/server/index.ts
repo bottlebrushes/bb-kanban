@@ -298,17 +298,26 @@ export function createBoardServer(bb: BbPluginApi, db: Database.Database): Board
   }
 
   /**
-   * Refuse a move into a completed column while the card has open sub-items.
+   * Refuse a move into a completed column while the card has open sub-items,
+   * or while a thread below the card's thread still works (TRA-4498: the
+   * shipped archive would take those threads with it).
    * The refusal goes back to the caller; the card's own thread is also told
    * when someone else (the board UI, another thread, the plugin) asked, once
    * per set of open sub-items.
    */
   async function guardDone(card: CardRow, target: ColumnRow, byThreadId: string | null) {
     if (target.category !== "completed") return;
+    const subItems = await childStates(card);
+    const listed = new Set(subItems.map((child) => child.ref));
+    const childThreads = card.thread_id
+      ? (await notices.childThreads.openChildThreads(card.thread_id))
+          .map((child) => child.state)
+          .filter((state) => !listed.has(state.ref))
+      : [];
     const refusal = checkDoneMove({
       cardRef: card.linear_identifier ?? card.id,
       target: { name: target.name, category: target.category },
-      children: await childStates(card),
+      children: [...subItems, ...childThreads],
     });
     if (!refusal) return;
     const owner = card.thread_id;
@@ -319,7 +328,7 @@ export function createBoardServer(bb: BbPluginApi, db: Database.Database): Board
         "",
         refusal.message,
         "",
-        "Finish or cancel those child cards (or have their threads do it), then move this card again.",
+        "Finish or cancel those child cards and let their threads finish, then move this card again.",
       ].join("\n");
       try {
         await notices.sendNotice(owner, text);

@@ -32,6 +32,9 @@ async function load() {
       threads: {
         list: async (args?: { parentThreadId?: string }) =>
           args?.parentThreadId ? children : [makeThreadResponse({ id: THREAD, projectId: "p" })],
+        experimental_listDescendants: async ({ threadIds }: { threadIds: readonly string[] }) => ({
+          threads: threadIds.map((threadId) => ({ threadId, descendantIds: [] })),
+        }),
         get: async ({ threadId }: { threadId: string }) => ({
           ...makeThreadResponse({ id: threadId, projectId: "p", status: thread.status }),
           hasPendingInteraction: thread.hasPendingInteraction,
