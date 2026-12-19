@@ -141,6 +141,9 @@ type InboxValues = ReturnType<typeof useInboxContextValues>;
 const InboxEnvironmentContext = createContext<InboxValues["environment"] | null>(null);
 const InboxActionsContext = createContext<InboxValues["actions"] | null>(null);
 const InboxActivityContext = createContext<InboxValues["activity"] | null>(null);
+// The clock alone, for rows: the activity value also changes whenever the open thread does, which would re-render
+// every row of the sidebar on each navigation.
+const InboxNowContext = createContext<number | null>(null);
 
 export function InboxProvider({
   value,
@@ -171,7 +174,9 @@ export function InboxProvider({
             <OpenPortsProvider scope={portScope}>
               <InboxEnvironmentContext.Provider value={value.environment}>
                 <InboxActionsContext.Provider value={value.actions}>
-                  <InboxActivityContext.Provider value={value.activity}>{children}</InboxActivityContext.Provider>
+                  <InboxActivityContext.Provider value={value.activity}>
+                    <InboxNowContext.Provider value={value.activity.now}>{children}</InboxNowContext.Provider>
+                  </InboxActivityContext.Provider>
                 </InboxActionsContext.Provider>
               </InboxEnvironmentContext.Provider>
             </OpenPortsProvider>
@@ -206,6 +211,11 @@ export function useInboxActions() {
 
 export function useInboxActivity() {
   return useRequiredContext(InboxActivityContext);
+}
+
+/** The inbox's quantized clock, without the open thread (see InboxNowContext). */
+export function useInboxNow(): number {
+  return useRequiredContext(InboxNowContext);
 }
 
 type ExplicitChildListInputs = {

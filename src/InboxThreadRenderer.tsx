@@ -1,6 +1,6 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { ThreadCard, type ThreadReorderControls } from "./ThreadCard";
-import { memo, useCallback } from "react";
+import { memo, useCallback, useMemo } from "react";
 import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
 import { sortsActiveByTime, type ActiveSortMode } from "./inbox-layout";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings";
@@ -54,6 +54,15 @@ const InboxThread = memo(function InboxThread({
     },
     [thread.id, renameShelf, setRenamingShelfLocks],
   );
+  const reorderOff =
+    !reorderable ||
+    (shelf === "pinned" && thread.pinSortKey == null) ||
+    (shelf === "inbox" && sortsActiveByTime(activeSortMode));
+  // One controls object per row while its inputs hold, so the memoized card isn't re-rendered for a new object.
+  const reorder = useMemo(
+    () => (reorderOff ? undefined : threadReorderControls(thread, shelf)),
+    [reorderOff, threadReorderControls, thread, shelf],
+  );
   return (
     <ThreadCard
       thread={thread}
@@ -66,13 +75,7 @@ const InboxThread = memo(function InboxThread({
       onRenamingChange={onRenamingChange}
       childThreads={childrenByParentId.get(thread.id) ?? NO_CHILDREN}
       childExpansion={childExpansion}
-      reorder={
-        !reorderable ||
-        (shelf === "pinned" && thread.pinSortKey == null) ||
-        (shelf === "inbox" && sortsActiveByTime(activeSortMode))
-          ? undefined
-          : threadReorderControls(thread, shelf)
-      }
+      reorder={reorder}
       compactWhenWorking={compact || settings.threadDisplay === "compact-working"}
       compactAlways={
         settings.threadDisplay === "compact-all" &&

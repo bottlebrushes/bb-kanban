@@ -3,6 +3,7 @@ import { CompactRow } from "./CompactRow";
 import { WokeMarker } from "./WokeMarker";
 import { ShortcutHint, useSidebarThreadSplit, useThreadActions } from "./bb-sdk";
 import {
+  memo,
   useId,
   useLayoutEffect,
   useEffect,
@@ -31,7 +32,7 @@ import { isWorkingTree } from "./working-tree";
 import { ProjectFavicon, ProjectStripe } from "./ProjectFavicon";
 import { useProjectColor } from "./ProjectColors";
 import { OpenPortsIndicator } from "./OpenPorts";
-import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
+import { useInboxEnvironment, useInboxActions, useInboxNow } from "./InboxContext";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings";
 import { useRowStatusRuns } from "./useLifecycle";
 import { projectIconUrl as iconUrl } from "./project-icons";
@@ -58,7 +59,10 @@ export interface ThreadReorderControls {
  * line. Status follows manual reorders. Controls sit above a full-bleed anchor
  * for valid markup and keyboard access.
  */
-export function ThreadCard({
+// Memoized: on navigation only the rows whose props change (the old and the new open thread) render again.
+export const ThreadCard = memo(ThreadCardView);
+
+function ThreadCardView({
   thread,
   showProject = true,
   projectIconOnly = false,
@@ -103,7 +107,7 @@ export function ThreadCard({
     sidebarSettings,
   } = useInboxEnvironment();
   const { onNavigate, parkThread, settleThread, snoozeThread, acknowledgeWake, setChildrenOpen } = useInboxActions();
-  const { now } = useInboxActivity();
+  const now = useInboxNow();
   const provider = providerById.get(thread.providerId) ?? null;
   const projectName = projectNameById.get(thread.projectId) ?? null;
   const projectIconUrl = iconUrl(thread.projectId, projectIconRevision);
