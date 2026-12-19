@@ -15,12 +15,24 @@ const FADE_PX = 12;
 export function useScrollFade<T extends HTMLElement>() {
   return useCallback((node: T | null) => {
     if (!node) return;
-    const update = () => {
+    registerFadeProperties();
+    let top = "";
+    let bottom = "";
+    let frame = 0;
+    // Reading the scroll geometry forces a layout, and the sidebar's subtree mutates often (timestamps, statuses, a
+    // draft typed in the composer): measure at most once per frame, and write only values that changed.
+    const measure = () => {
+      frame = 0;
       const below = node.scrollHeight - node.clientHeight - node.scrollTop;
-      node.style.setProperty("--scroll-fade-top", `${Math.min(Math.max(node.scrollTop, 0), FADE_PX)}px`);
-      node.style.setProperty("--scroll-fade-bottom", `${Math.min(Math.max(below, 0), FADE_PX)}px`);
+      const nextTop = `${Math.min(Math.max(node.scrollTop, 0), FADE_PX)}px`;
+      const nextBottom = `${Math.min(Math.max(below, 0), FADE_PX)}px`;
+      if (nextTop !== top) node.style.setProperty("--scroll-fade-top", (top = nextTop));
+      if (nextBottom !== bottom) node.style.setProperty("--scroll-fade-bottom", (bottom = nextBottom));
     };
-    update();
+    const update = () => {
+      if (frame === 0) frame = requestAnimationFrame(measure);
+    };
+    measure();
     node.addEventListener("scroll", update, { passive: true });
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(update) : null;
     const observeSizes = () => {
@@ -35,11 +47,29 @@ export function useScrollFade<T extends HTMLElement>() {
     });
     mutations.observe(node, { childList: true, characterData: true, subtree: true });
     return () => {
+      cancelAnimationFrame(frame);
       node.removeEventListener("scroll", update);
       observer?.disconnect();
       mutations.disconnect();
     };
   }, []);
+}
+
+let registered = false;
+/**
+ * Non-inherited, so a new fade value restyles only the scroller (its mask reads them), not every row inside it as an
+ * inherited custom property would.
+ */
+function registerFadeProperties() {
+  if (registered || typeof CSS === "undefined" || typeof CSS.registerProperty !== "function") return;
+  registered = true;
+  for (const name of ["--scroll-fade-top", "--scroll-fade-bottom"]) {
+    try {
+      CSS.registerProperty({ name, syntax: "<length>", inherits: false, initialValue: "0px" });
+    } catch {
+      // Already registered (another copy of the plugin, or a reload of this one).
+    }
+  }
 }
 
 export const SCROLL_FADE_CLASS =
