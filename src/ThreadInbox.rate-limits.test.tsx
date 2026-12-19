@@ -346,7 +346,7 @@ describe("sidebar rate-limit recovery", () => {
     const link = await screen.findByRole("link", { name: "Limited work" });
     await waitFor(() => expect(slot.inspection.rpcCalls.some((call) => call.method === "getThreadLimits")).toBe(true));
     await act(async () => {});
-    const classes = link.closest("li")!.querySelector(".group\\/status-slot")!.className.split(" ");
+    const classes = link.closest("li")!.querySelector("[data-status-slot]")!.className.split(" ");
     expect(screen.queryByText("Limit reached") !== null).toBe(shown);
     expect(classes.includes("[&_[data-limit-control]]:static")).toBe(shown);
     // At rest the label stays in flow, so the title truncates before it.

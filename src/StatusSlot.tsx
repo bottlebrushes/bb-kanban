@@ -28,6 +28,13 @@ import { useThreadOverlay, type SidebarIndicator } from "./RuntimeOverlays";
  */
 export const STATUS_SLOT_CLASS = "flex w-20 shrink-0 items-center justify-end";
 
+/*
+ * Keyboard focus inside a status slot restyles the slot's children. The rules are written as
+ * `[data-status-slot]:has(:focus-visible) > .child-class`, never as Tailwind's `group-has-*` variants: those compile to
+ * `.x:is(:where(.group):has(:focus-visible) *)`, a `:has()` Chrome can't narrow to the elements with class `x`: every
+ * DOM insertion or removal in the page then restyled the whole subtree around it (traced on an Android phone).
+ */
+
 /**
  * The box every trailing glyph sits in, whatever its artwork measures.
  *
@@ -50,7 +57,7 @@ export function limitSlotClass(part: "slot" | "actions", showParkActions: boolea
   if (part === "actions") {
     return holdParkActions
       ? "relative ml-1.5"
-      : "group-hover/card:relative group-hover/card:ml-1.5 group-has-[:focus-visible]/status-slot:relative group-has-[:focus-visible]/status-slot:ml-1.5 [@media(hover:none)]:ml-1.5";
+      : "group-hover/card:relative group-hover/card:ml-1.5 [[data-status-slot]:has(:focus-visible)>&]:relative [[data-status-slot]:has(:focus-visible)>&]:ml-1.5 [@media(hover:none)]:ml-1.5";
   }
   return cn(
     "[&_[data-limit-control]]:static [&_[role=status]]:right-0",

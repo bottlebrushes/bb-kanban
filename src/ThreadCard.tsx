@@ -427,9 +427,10 @@ function ThreadCardView({
                   </span>
                 ) : (
                   <span
+                    data-status-slot=""
                     className={cn(
                       STATUS_SLOT_CLASS,
-                      "group/status-slot pointer-events-auto relative h-5",
+                      "pointer-events-auto relative h-5",
                       showParkActions && "[@media(hover:none)]:w-auto [@media(hover:none)]:gap-1.5",
                       (limit || !showParkActions) && "w-auto min-w-20",
                       limit && limitSlotClass("slot", showParkActions, holdParkActions),
@@ -445,7 +446,7 @@ function ThreadCardView({
                         "flex items-center justify-end gap-0.5 transition-opacity duration-150 ease-out motion-reduce:transition-none",
                         showParkActions &&
                           !limit &&
-                          "[@media(hover:hover)]:group-hover/card:opacity-0 [@media(hover:hover)]:group-has-[:focus-visible]/status-slot:opacity-0 [@media(hover:none)]:static [@media(hover:none)]:opacity-100",
+                          "[@media(hover:hover)]:group-hover/card:opacity-0 [@media(hover:hover)]:[[data-status-slot]:has(:focus-visible)>&]:opacity-0 [@media(hover:none)]:static [@media(hover:none)]:opacity-100",
                         showParkActions && !limit && showProject && "absolute inset-y-0 right-0",
                         holdParkActions && !limit && "opacity-0 [@media(hover:none)]:opacity-100",
                       )}
