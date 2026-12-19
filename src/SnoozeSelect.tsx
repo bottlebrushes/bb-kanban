@@ -57,45 +57,61 @@ export function SnoozeSelect({
           </SelectTrigger>
         </Tooltip>
         <SelectContent align="end">
-          {snoozePresets.map((preset) => {
-            const wake = resolveConfiguredSnoozePreset(preset);
-            return (
-              <SelectItem
-                key={preset.id}
-                value={preset.id}
-                className="text-xs"
-                disabled={wake === null}
-                title={wake === null ? "Today's time has passed" : formatSnoozeWakeTime(wake)}
-              >
-                {preset.label}
-              </SelectItem>
-            );
-          })}
-          {snoozePresets.length > 0 ? (
-            <>
-              <SelectSeparator className="my-1 h-px bg-border" />
-              <SelectItem value="pick" className="text-xs">
-                <span className="flex items-center gap-2">
-                  <Icon name="Calendar" className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  Pick date & time…
-                </span>
-              </SelectItem>
-            </>
-          ) : null}
-          {onPark ? (
-            <>
-              {snoozePresets.length > 0 ? <SelectSeparator className="my-1 h-px bg-border" /> : null}
-              <SelectItem value="park" className="text-xs">
-                <span className="flex items-center gap-2">
-                  <Icon name="Car" className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  Park thread
-                </span>
-              </SelectItem>
-            </>
-          ) : null}
+          {/* Radix renders a closed Select's items into a detached fragment on every render; each row of the
+              sidebar has this menu, so its items (and their formatted wake times) exist only while it is open. */}
+          {menuOpen ? <SnoozeItems snoozePresets={snoozePresets} onPark={onPark} /> : null}
         </SelectContent>
       </Select>
       <SnoozePickerDialog open={picking} onOpenChange={setPicking} onSnooze={onSnooze} />
+    </>
+  );
+}
+
+function SnoozeItems({
+  snoozePresets,
+  onPark,
+}: {
+  snoozePresets: readonly ConfiguredSnoozePreset[];
+  onPark?: () => void;
+}) {
+  return (
+    <>
+      {snoozePresets.map((preset) => {
+        const wake = resolveConfiguredSnoozePreset(preset);
+        return (
+          <SelectItem
+            key={preset.id}
+            value={preset.id}
+            className="text-xs"
+            disabled={wake === null}
+            title={wake === null ? "Today's time has passed" : formatSnoozeWakeTime(wake)}
+          >
+            {preset.label}
+          </SelectItem>
+        );
+      })}
+      {snoozePresets.length > 0 ? (
+        <>
+          <SelectSeparator className="my-1 h-px bg-border" />
+          <SelectItem value="pick" className="text-xs">
+            <span className="flex items-center gap-2">
+              <Icon name="Calendar" className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              Pick date & time…
+            </span>
+          </SelectItem>
+        </>
+      ) : null}
+      {onPark ? (
+        <>
+          {snoozePresets.length > 0 ? <SelectSeparator className="my-1 h-px bg-border" /> : null}
+          <SelectItem value="park" className="text-xs">
+            <span className="flex items-center gap-2">
+              <Icon name="Car" className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              Park thread
+            </span>
+          </SelectItem>
+        </>
+      ) : null}
     </>
   );
 }

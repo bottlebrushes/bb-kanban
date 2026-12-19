@@ -148,6 +148,9 @@ export function ChildThreadBadge({
   );
 }
 
+/** Rows a sibling list shows before "Show more", and how many each press adds. */
+export const CHILD_ROWS_PAGE = 50;
+
 type ChildThreadListProps = {
   threads: readonly PluginSidebarThread[];
   id?: string;
@@ -200,18 +203,59 @@ function ChildThreadRows({
   isWorking: ThreadWorking;
 }) {
   const disclosureId = useId();
-  const { projects } = useSidebarThreads();
+  const { projects, threads } = useSidebarThreads();
   const [descendantExpansion, setDescendantExpansion] = useState<ReadonlyMap<string, ChildExpansionChoice>>(
     () => new Map(),
   );
+  // Rows shown per sibling list, by parent id (the top list under ""). A list of thousands of subthreads renders in
+  // pages: every row is a full React subtree, and rendering 1,884 of them at once blocked the main thread for 14 s on
+  // a phone.
+  const [shownRows, setShownRows] = useState<ReadonlyMap<string, number>>(() => new Map());
+  // The open thread and the rows it hangs under, computed only when a list is cut.
+  let activePath: ReadonlySet<string> | null = null;
+  const onActivePath = (thread: PluginSidebarThread): boolean => {
+    if (activeThreadId == null) return false;
+    if (activePath === null) {
+      const byId = new Map(threads.map((entry) => [entry.id, entry]));
+      const path = new Set<string>();
+      for (let id: string | null | undefined = activeThreadId; id && !path.has(id); id = byId.get(id)?.parentThreadId)
+        path.add(id);
+      activePath = path;
+    }
+    return activePath.has(thread.id);
+  };
+  const page = (siblings: readonly PluginSidebarThread[], listKey: string) => {
+    const limit = shownRows.get(listKey) ?? CHILD_ROWS_PAGE;
+    if (siblings.length <= limit) return { rows: siblings, hidden: 0 };
+    // The open thread, or the row it hangs under, stays in view past the page.
+    const rows = siblings.filter((thread, index) => index < limit || onActivePath(thread));
+    return { rows, hidden: siblings.length - rows.length };
+  };
+  const showMore = (listKey: string, hidden: number, label: string): ReactNode => (
+    <li key={`${listKey}:more`} className="list-none">
+      <button
+        type="button"
+        onClick={() =>
+          setShownRows((current) =>
+            new Map(current).set(listKey, (current.get(listKey) ?? CHILD_ROWS_PAGE) + CHILD_ROWS_PAGE),
+          )
+        }
+        className="ml-2 rounded-sm px-1 py-0.5 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      >
+        Show {Math.min(CHILD_ROWS_PAGE, hidden)} more {label} ({hidden} hidden)
+      </button>
+    </li>
+  );
 
   const renderRows = (
-    siblings: readonly PluginSidebarThread[],
+    allSiblings: readonly PluginSidebarThread[],
     depth: number,
     ancestors: ReadonlySet<string>,
     siblingParentProjectId: string | null | undefined,
-  ): ReactNode =>
-    siblings.map((child) => {
+    listKey: string,
+  ): ReactNode => {
+    const { rows: siblings, hidden } = page(allSiblings, listKey);
+    const rendered = siblings.map((child) => {
       const path = new Set(ancestors).add(child.id);
       const descendants = (childrenByParent.get(child.id) ?? []).filter(
         (thread) => !thread.isArchived && !path.has(thread.id),
@@ -278,12 +322,16 @@ function ChildThreadRows({
               data-grandchild-thread-list={depth === 1 ? "sidebar" : undefined}
               className="ml-3 flex flex-col border-l border-border"
             >
-              {renderRows(visibleDescendants, depth + 1, path, child.projectId)}
+              {renderRows(visibleDescendants, depth + 1, path, child.projectId, child.id)}
             </ul>
           ) : null}
         </li>
       );
     });
+    if (hidden === 0) return rendered;
+    const label = depth === 1 ? "subthreads" : depth === 2 ? "grandchildren" : "descendants";
+    return [...rendered, showMore(listKey, hidden, label)];
+  };
 
   return (
     <ul
@@ -293,7 +341,7 @@ function ChildThreadRows({
       onContextMenu={(event) => event.stopPropagation()}
       className="ml-4 mt-1 flex flex-col border-l border-border"
     >
-      {renderRows(visibleThreads, 1, new Set(), parentProjectId)}
+      {renderRows(visibleThreads, 1, new Set(), parentProjectId, "")}
     </ul>
   );
 }
