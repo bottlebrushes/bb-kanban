@@ -46,6 +46,26 @@ describe("ThreadInbox", () => {
     expect(childList.closest("[data-parent-card]")).toBeNull();
   });
 
+  it("keeps a closed badge closed across remounts while its child works", async () => {
+    const threads = [
+      thread({ id: "parent", title: "Parent" }),
+      thread({ id: "child", title: "Working child", parentThreadId: "parent", indicator: "runtime" }),
+    ];
+    const first = render(threads);
+    const badge = screen.getByRole("button", { name: /^1 child thread/ });
+    expect(badge.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(badge);
+    expect(screen.queryByText("Working child")).toBeNull();
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem("bb-sidebar:child-collapse:v1") ?? "[]")).toEqual(["parent"]),
+    );
+    first.lifecycle.unmount();
+
+    render(threads);
+    expect(screen.queryByText("Working child")).toBeNull();
+    expect(screen.getByRole("button", { name: /^1 child thread/ }).getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("prunes expansion state for parents that no longer have children", async () => {
     window.localStorage.setItem("bb-sidebar:child-expansion:v1", JSON.stringify(["parent", "deleted-parent"]));
     render([

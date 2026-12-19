@@ -39,7 +39,7 @@ interface InboxContextInputs extends ProjectPins {
   parkThread: (thread: PluginSidebarThread) => void;
   settleThread: (thread: PluginSidebarThread) => void;
   snoozeThread: (thread: PluginSidebarThread, until: number) => void;
-  toggleChildExpansion: (threadId: string) => void;
+  setChildrenOpen: (threadId: string, open: boolean) => void;
   setRenamingShelfLocks: ReturnType<typeof useRenamingShelfLocks>[1];
   setScope: Dispatch<SetStateAction<string[]>>;
   setExpandedShelves: Dispatch<SetStateAction<ShelfExpansionState>>;
@@ -64,7 +64,7 @@ export function useInboxContextValues({
   parkThread,
   settleThread,
   snoozeThread,
-  toggleChildExpansion,
+  setChildrenOpen,
   setRenamingShelfLocks,
   setScope,
   setExpandedShelves,
@@ -105,7 +105,7 @@ export function useInboxContextValues({
       parkThread,
       settleThread,
       snoozeThread,
-      toggleChildExpansion,
+      setChildrenOpen,
       setRenamingShelfLocks,
       setScope,
       setExpandedShelves,
@@ -121,7 +121,7 @@ export function useInboxContextValues({
       parkThread,
       settleThread,
       snoozeThread,
-      toggleChildExpansion,
+      setChildrenOpen,
       setRenamingShelfLocks,
       setScope,
       setExpandedShelves,

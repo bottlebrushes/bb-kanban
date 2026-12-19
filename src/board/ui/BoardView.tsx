@@ -11,6 +11,7 @@ import { buildLayout, coveringAncestor, type LayoutCard, type LayoutColumn } fro
 import { cardPassesFilters } from "../card-filters";
 import { threadDisplayTitle } from "../../inbox";
 import { canParkThread } from "../../lifecycle";
+import type { ChildExpansionChoice } from "../../child-expansion";
 import { ColumnFilter } from "./ColumnFilter";
 import { isSort, useBoardFilters } from "./filters";
 import { CATEGORY_DOT, type SubCardLookup } from "./SubCardList";
@@ -61,9 +62,9 @@ export function BoardView({
   projectIconRevision,
   onNavigate,
   childrenByParent,
-  expandedChildParentIds,
+  childExpansion,
   showRunningChildrenWhenCollapsed,
-  onToggleChildren,
+  onSetChildrenOpen,
   now,
   onSettleThread,
 }: {
@@ -83,9 +84,9 @@ export function BoardView({
   onNavigate(): void;
   /** Child threads, expansion and settings shared with the list view, so a card expands like a list row. */
   childrenByParent: ReadonlyMap<string, readonly PluginSidebarThread[]>;
-  expandedChildParentIds: ReadonlySet<string>;
+  childExpansion: ReadonlyMap<string, ChildExpansionChoice>;
   showRunningChildrenWhenCollapsed: boolean;
-  onToggleChildren(parentThreadId: string): void;
+  onSetChildrenOpen(parentThreadId: string, open: boolean): void;
   now: number;
   /** The list's settle action (its hover checkmark), for card threads. */
   onSettleThread(thread: PluginSidebarThread): void;
@@ -620,10 +621,12 @@ export function BoardView({
                     }
                     childrenByParent={childrenByParent}
                     activeThreadId={activeThreadId}
-                    childrenExpanded={item.card.threadId !== null && expandedChildParentIds.has(item.card.threadId)}
+                    childExpansion={
+                      item.card.threadId === null ? "auto" : (childExpansion.get(item.card.threadId) ?? "auto")
+                    }
                     showRunningChildrenWhenCollapsed={showRunningChildrenWhenCollapsed}
-                    onToggleChildren={() => {
-                      if (item.card.threadId) onToggleChildren(item.card.threadId);
+                    onSetChildrenOpen={(open) => {
+                      if (item.card.threadId) onSetChildrenOpen(item.card.threadId, open);
                     }}
                     onChildThreadOpened={onNavigate}
                     now={now}

@@ -16,6 +16,7 @@ import { ActiveSortPicker } from "./ActiveSortPicker";
 import { ProjectScopeControls } from "./ProjectScopeControls";
 import type { ThreadReorderControls } from "./ThreadCard";
 import { useInboxActions } from "./InboxContext";
+import type { ChildExpansionChoice } from "./child-expansion";
 import { SCROLL_FADE_CLASS } from "./useScrollFade";
 import type { useInboxProjectGroups } from "./useInboxProjectGroups";
 
@@ -40,7 +41,7 @@ interface ThreadInboxViewProps {
   reorderAnnouncement: string;
   attachScrollFadeRef: (node: HTMLDivElement | null) => void;
   status: ReturnType<typeof useSidebarThreads>["status"];
-  expandedChildParentIds: ReadonlySet<string>;
+  childExpansion: ReadonlyMap<string, ChildExpansionChoice>;
   dockShelvesEnabled: boolean;
   attachShelvesMotionRef: (node: HTMLDivElement | null) => void;
   attachDockMotionRef: (node: HTMLDivElement | null) => void;
@@ -77,7 +78,7 @@ export function ThreadInboxView({
   reorderAnnouncement,
   attachScrollFadeRef,
   status,
-  expandedChildParentIds,
+  childExpansion,
   dockShelvesEnabled,
   attachShelvesMotionRef,
   attachDockMotionRef,
@@ -255,7 +256,7 @@ export function ThreadInboxView({
                       }))
                     }
                     shelf="snoozed"
-                    expandedChildParentIds={expandedChildParentIds}
+                    childExpansion={childExpansion}
                     visibleThreads={snoozed.visibleThreads}
                   />
                   <CompactShelf
@@ -270,7 +271,7 @@ export function ThreadInboxView({
                       }))
                     }
                     shelf="parked"
-                    expandedChildParentIds={expandedChildParentIds}
+                    childExpansion={childExpansion}
                     visibleThreads={parked.visibleThreads}
                   />
                   <CompactShelf
@@ -285,7 +286,7 @@ export function ThreadInboxView({
                       }))
                     }
                     shelf="settled"
-                    expandedChildParentIds={expandedChildParentIds}
+                    childExpansion={childExpansion}
                     visibleThreads={settled.visibleThreads}
                     settledLimit={settledLimit}
                     onLoadMore={() => setSettledLimit((limit) => limit + SETTLED_PAGE_SIZE)}

@@ -8,7 +8,8 @@ import { usePortalScopeProps } from "../../lib/portal-scope";
 import { ProjectFavicon } from "../../ProjectFavicon";
 import { ProviderGlyph, type SidebarProvider } from "../../ProviderGlyph";
 import { StatusGlyph } from "../../StatusGlyph";
-import { ChildThreadBadge, ChildThreadList, collapsedChildThreads } from "../../ChildThreadList";
+import { ChildThreadBadge, ChildThreadList } from "../../ChildThreadList";
+import { childDisclosure, showsChildRows, type ChildExpansion } from "../../child-expansion";
 import { ParkButton } from "../../ParkButton";
 import { Item, Separator } from "../../components/MenuItem";
 import type { BoardCard, CardWait } from "../contract";
@@ -51,9 +52,9 @@ export function BoardCardView({
   childThreads,
   childrenByParent,
   activeThreadId,
-  childrenExpanded,
-  showRunningChildrenWhenCollapsed,
-  onToggleChildren,
+  childExpansion,
+  showRunningChildrenWhenCollapsed: showAttention,
+  onSetChildrenOpen,
   onChildThreadOpened,
   now,
   wait,
@@ -74,9 +75,9 @@ export function BoardCardView({
   childThreads: readonly PluginSidebarThread[];
   childrenByParent: ReadonlyMap<string, readonly PluginSidebarThread[]>;
   activeThreadId: string | null;
-  childrenExpanded: boolean;
+  childExpansion: ChildExpansion;
   showRunningChildrenWhenCollapsed: boolean;
-  onToggleChildren(): void;
+  onSetChildrenOpen(open: boolean): void;
   /** A child row opened its thread (the row routes itself). */
   onChildThreadOpened(): void;
   now: number;
@@ -99,11 +100,8 @@ export function BoardCardView({
   const blockingListId = useId();
   const childListId = useId();
   const isWorking = useWorkingForDisplay();
-  const showChildList =
-    childThreads.length > 0 &&
-    (childrenExpanded ||
-      collapsedChildThreads(childThreads, childrenByParent, activeThreadId, showRunningChildrenWhenCollapsed, isWorking)
-        .length > 0);
+  const children = childDisclosure(childExpansion, childThreads, childrenByParent, showAttention, isWorking);
+  const showChildList = showsChildRows(children, childThreads, childrenByParent, activeThreadId, isWorking);
   const initials = card.assignee ? personInitials(card.assignee.name) : "";
   const blocked = blockers.length > 0;
   // An outside agent working the card (e.g. auto-daniel from Slack) takes the thread's glyphs' place.
@@ -174,9 +172,9 @@ export function BoardCardView({
               <ChildThreadBadge
                 threads={childThreads}
                 childrenByParent={childrenByParent}
-                expanded={childrenExpanded}
+                expanded={children.open}
                 controls={childListId}
-                onToggle={onToggleChildren}
+                onToggle={() => onSetChildrenOpen(!children.open)}
               />
             ) : null}
             {card.assignee ? (
@@ -317,8 +315,8 @@ export function BoardCardView({
               threads={childThreads}
               childrenByParent={childrenByParent}
               activeThreadId={activeThreadId}
-              expanded={childrenExpanded}
-              showRunningChildrenWhenCollapsed={showRunningChildrenWhenCollapsed}
+              expanded={children.expanded}
+              showRunningChildrenWhenCollapsed={children.showAttentionChildren}
               now={now}
               onThreadOpen={onChildThreadOpened}
             />

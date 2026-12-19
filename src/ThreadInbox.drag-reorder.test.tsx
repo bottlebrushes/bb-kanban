@@ -62,7 +62,7 @@ describe("ThreadInbox", () => {
     });
     const pinned = screen.getByRole("region", { name: "Pinned" });
     expect(rowLinks(pinned).map((row) => row.getAttribute("aria-label"))).toEqual(["Attention root", "Idle root"]);
-    expect(within(pinned).getByRole("button", { name: /^1 child thread/, expanded: false })).toBeDefined();
+    expect(within(pinned).getByRole("button", { name: /^1 child thread/, expanded: true })).toBeDefined();
     const card = within(pinned).getByRole("link", { name: "Attention root" });
     const target = within(pinned).getByRole("link", { name: "Idle root" }).closest("li")!;
     const drag = startDrag(card, target);

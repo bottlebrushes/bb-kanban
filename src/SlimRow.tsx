@@ -2,7 +2,8 @@ import { memo, useId, useState } from "react";
 import { useSidebarThreadShortcut, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { Icon } from "./components/Icon";
 import { Tooltip } from "./components/Tooltip";
-import { ChildThreadBadge, ChildThreadList, collapsedChildThreads } from "./ChildThreadList";
+import { ChildThreadBadge, ChildThreadList } from "./ChildThreadList";
+import { childDisclosure, showsChildRows, type ChildExpansion } from "./child-expansion";
 import { CompactRow } from "./CompactRow";
 import { RowContextMenu } from "./RowContextMenu";
 import { StatusOrTime, useStatusLimit, useWorkingForDisplay } from "./StatusSlot";
@@ -31,7 +32,7 @@ export const SlimRow = memo(function SlimRow({
   parkedAt,
   wakeAt,
   now,
-  childrenExpanded,
+  childExpansion,
 }: {
   thread: PluginSidebarThread;
   isActive: boolean;
@@ -39,20 +40,18 @@ export const SlimRow = memo(function SlimRow({
   parkedAt?: number | null;
   wakeAt: number | null;
   now: number;
-  childrenExpanded: boolean;
+  childExpansion: ChildExpansion;
 }) {
   const { projectNameById, projectIconRevision, snoozePresets, lifecycle, childrenByParentId } = useInboxEnvironment();
-  const { onNavigate, parkThread, settleThread, snoozeThread, toggleChildExpansion } = useInboxActions();
+  const { onNavigate, parkThread, settleThread, snoozeThread, setChildrenOpen } = useInboxActions();
   const { activeThreadId } = useInboxActivity();
   const childThreads = childrenByParentId.get(thread.id) ?? [];
   const childListId = useId();
   const isWorking = useWorkingForDisplay();
   // Shelved rows stay one line: children show only when expanded, or on the
   // way to the open thread, never because one needs attention.
-  const showChildren =
-    childThreads.length > 0 &&
-    (childrenExpanded ||
-      collapsedChildThreads(childThreads, childrenByParentId, activeThreadId, false, isWorking).length > 0);
+  const children = childDisclosure(childExpansion, childThreads, childrenByParentId, false, isWorking);
+  const showChildren = showsChildRows(children, childThreads, childrenByParentId, activeThreadId, isWorking);
   // Another plugin's running status keeps the thread where it is.
   const canShelve = !useRowStatusRuns(thread.id);
   const projectName = projectNameById.get(thread.projectId) ?? null;
@@ -108,9 +107,9 @@ export const SlimRow = memo(function SlimRow({
                   <ChildThreadBadge
                     threads={childThreads}
                     childrenByParent={childrenByParentId}
-                    expanded={childrenExpanded}
+                    expanded={children.open}
                     controls={childListId}
-                    onToggle={() => toggleChildExpansion(thread.id)}
+                    onToggle={() => setChildrenOpen(thread.id, !children.open)}
                   />
                 </span>
               ) : null}
@@ -171,7 +170,7 @@ export const SlimRow = memo(function SlimRow({
           <ChildThreadList
             id={childListId}
             threads={childThreads}
-            expanded={childrenExpanded}
+            expanded={children.expanded}
             showRunningChildrenWhenCollapsed={false}
             parentProjectId={thread.projectId}
           />

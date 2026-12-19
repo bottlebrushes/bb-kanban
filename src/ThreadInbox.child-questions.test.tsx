@@ -55,7 +55,7 @@ describe("a child waiting on the user", () => {
     expect(within(active).getByText("Asking tree")).toBeDefined();
 
     // The middle row's capsule rolls up the question it holds.
-    const capsule = within(active).getByRole("button", { name: /^Show 1 grandchild thread for Worker, 1 need you$/ });
+    const capsule = within(active).getByRole("button", { name: /^Hide 1 grandchild thread for Worker, 1 need you$/ });
     expect(capsule.getAttribute("data-child-status")).toBe("needs-you");
   });
 

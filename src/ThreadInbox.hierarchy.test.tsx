@@ -37,14 +37,25 @@ describe("four-level sidebar hierarchy", () => {
     );
     const badge = screen.getByRole("button", { name: /^1 child thread/ });
     expect(badge.getAttribute("data-child-status")).toBe(status);
-    const deep = screen.getByRole("link", { name: /^Open great-grandchild thread: Deep/ });
-    expect(deep.getAttribute("aria-current")).toBe(active ? "page" : null);
+    const deepName = /^Open great-grandchild thread: Deep/;
+    expect(screen.getByRole("link", { name: deepName }).getAttribute("aria-current")).toBe(active ? "page" : null);
     expect(screen.queryByText("Idle sibling")).toBeNull();
-    const disclosure = screen.getByRole("button", { name: `Show 2 great-grandchild threads for Grandchild${phrase}` });
+    const disclosureName = (action: string) => `${action} 2 great-grandchild threads for Grandchild${phrase}`;
+    // A row kept for its status reads as open; one kept as the open thread's path does not.
+    const disclosure = screen.getByRole("button", { name: disclosureName(active ? "Show" : "Hide") });
     expect(disclosure.getAttribute("data-child-status")).toBe(status);
     fireEvent.pointerDown(disclosure, { button: 0 });
     fireEvent.click(disclosure);
-    expect(screen.getByText("Idle sibling")).toBeDefined();
+    if (active) {
+      expect(screen.getByText("Idle sibling")).toBeDefined();
+      fireEvent.click(screen.getByRole("button", { name: disclosureName("Hide") }));
+      expect(screen.queryByText("Idle sibling")).toBeNull();
+    } else {
+      // Closing folds the rows kept for their status too.
+      expect(screen.queryByRole("link", { name: deepName })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: disclosureName("Show") }));
+      expect(screen.getByText("Idle sibling")).toBeDefined();
+    }
     expect([
       ...rendered.navigateCalls,
       ...rendered.linkCalls,
@@ -52,8 +63,7 @@ describe("four-level sidebar hierarchy", () => {
       ...rendered.splitSourceCalls,
       ...rendered.threadActionCalls,
     ]).toEqual([]);
-    fireEvent.click(screen.getByRole("button", { name: `Hide 2 great-grandchild threads for Grandchild${phrase}` }));
-    expect(screen.queryByText("Idle sibling")).toBeNull();
+    const deep = screen.getByRole("link", { name: deepName });
     fireEvent.pointerDown(deep, { button: 0 });
     expect(rendered.splitSourceCalls).toEqual([{ threadId: "deep" }]);
     expect(rendered.navigateCalls).toEqual([]);

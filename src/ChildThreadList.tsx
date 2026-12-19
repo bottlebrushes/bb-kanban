@@ -27,12 +27,12 @@ import { ThreadDetailsTooltip } from "./ThreadDetailsTooltip";
 import { OpenPortsIndicator } from "./OpenPorts";
 import {
   childStatusIndicator,
-  childStatusKind,
   childStatusPhrase,
   childStatusSummary,
   childSubtree,
   type ThreadWorking,
 } from "./child-status";
+import { childDisclosure, collapsedChildThreads, type ChildExpansionChoice } from "./child-expansion";
 import { childStatusBadgeClass, GrandchildDisclosureButton, type GrandchildDisclosure } from "./GrandchildDisclosure";
 import { childThreadSortOf, type ChildThreadSort } from "./sidebar-settings";
 import { ChildThreadIcon, compareChildThreads, useChildThreadDisplay } from "./ChildThreadDisplay";
@@ -57,34 +57,6 @@ export function childThreadsByParent(
     siblings.sort(compareChildThreads(sort));
   }
   return result;
-}
-
-/**
- * Whether a child earns a row while its section is collapsed: anything with
- * a status to report (failed, waiting on the user, finished but unread, or
- * still working). Read and idle children fold away; so does any indicator bb
- * ships later, until it is given a kind. This is the same set the collapsed
- * badge counts, so the rows and the badge never disagree.
- */
-function childNeedsAttention(thread: PluginSidebarThread, isWorking: ThreadWorking): boolean {
-  return childStatusKind(thread, isWorking) !== null;
-}
-
-/** Children retained while collapsed, including paths to visible descendants. */
-export function collapsedChildThreads(
-  threads: readonly PluginSidebarThread[],
-  childrenByParent: ReadonlyMap<string, readonly PluginSidebarThread[]>,
-  activeThreadId: string | null | undefined,
-  showAttentionChildren: boolean,
-  isWorking: ThreadWorking,
-): PluginSidebarThread[] {
-  return threads.filter((child) => {
-    if (child.isArchived) return false;
-    return childSubtree([child], childrenByParent).some(
-      (descendant) =>
-        descendant.id === activeThreadId || (showAttentionChildren && childNeedsAttention(descendant, isWorking)),
-    );
-  });
 }
 
 function ChildThreadDots({ threads }: { threads: readonly PluginSidebarThread[] }) {
@@ -229,19 +201,9 @@ function ChildThreadRows({
 }) {
   const disclosureId = useId();
   const { projects } = useSidebarThreads();
-  const [expandedDescendantParentIds, setExpandedDescendantParentIds] = useState<ReadonlySet<string>>(() => new Set());
-
-  const toggleDescendants = (threadId: string) => {
-    setExpandedDescendantParentIds((current) => {
-      const next = new Set(current);
-      if (next.has(threadId)) {
-        next.delete(threadId);
-      } else {
-        next.add(threadId);
-      }
-      return next;
-    });
-  };
+  const [descendantExpansion, setDescendantExpansion] = useState<ReadonlyMap<string, ChildExpansionChoice>>(
+    () => new Map(),
+  );
 
   const renderRows = (
     siblings: readonly PluginSidebarThread[],
@@ -254,14 +216,20 @@ function ChildThreadRows({
       const descendants = (childrenByParent.get(child.id) ?? []).filter(
         (thread) => !thread.isArchived && !path.has(thread.id),
       );
-      const descendantsExpanded = expandedDescendantParentIds.has(child.id);
-      const visibleDescendants = descendantsExpanded
+      const descendantState = childDisclosure(
+        descendantExpansion.get(child.id) ?? "auto",
+        descendants,
+        childrenByParent,
+        showRunningChildrenWhenCollapsed,
+        isWorking,
+      );
+      const visibleDescendants = descendantState.expanded
         ? descendants
         : collapsedChildThreads(
             descendants,
             childrenByParent,
             activeThreadId,
-            showRunningChildrenWhenCollapsed,
+            descendantState.showAttentionChildren,
             isWorking,
           );
       const descendantsId = `${disclosureId}-${child.id}`;
@@ -293,9 +261,12 @@ function ChildThreadRows({
                     descendants,
                     childrenByParent,
                     relation: descendantRelation,
-                    expanded: descendantsExpanded,
+                    expanded: descendantState.open,
                     controls: descendantsId,
-                    onToggle: () => toggleDescendants(child.id),
+                    onToggle: () =>
+                      setDescendantExpansion((current) =>
+                        new Map(current).set(child.id, descendantState.open ? "collapsed" : "expanded"),
+                      ),
                   }
                 : undefined
             }

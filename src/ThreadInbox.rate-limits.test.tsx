@@ -320,7 +320,7 @@ describe("sidebar rate-limit recovery", () => {
     ]),
   )("a %s row and its hover card put the status first while the thread %s", async (row, state, overrides, status) => {
     const { slot } = mount({ display: row === "child" ? "full" : row, child: row === "child", overrides });
-    if (row === "child") fireEvent.click(await screen.findByRole("button", { name: /^1 child thread/ }));
+    // A child that asks or runs shows without expanding its parent.
     const name = row === "child" ? `Open child thread: Limited work, ${status}` : "Limited work";
     const link = await screen.findByRole("link", { name });
     await waitFor(() => expect(slot.inspection.rpcCalls.some((call) => call.method === "getThreadLimits")).toBe(true));

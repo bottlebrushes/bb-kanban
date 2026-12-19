@@ -66,9 +66,9 @@ describe("BoardView new card form", () => {
         projectIconRevision={0}
         onNavigate={() => {}}
         childrenByParent={new Map()}
-        expandedChildParentIds={new Set()}
+        childExpansion={new Map()}
         showRunningChildrenWhenCollapsed={false}
-        onToggleChildren={() => {}}
+        onSetChildrenOpen={() => {}}
         now={0}
         onSettleThread={() => {}}
       />,

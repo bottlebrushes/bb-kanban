@@ -158,7 +158,7 @@ describe("ThreadInbox", () => {
     expect(badge.querySelector('[data-icon="Working"]')).toBeNull();
   });
 
-  it("keeps every child with a status visible while collapsed, and folds read ones", () => {
+  it("keeps every child with a status visible until the badge is closed, and folds read ones", () => {
     render([
       thread({ id: "parent", title: "Parent" }),
       thread({
@@ -206,7 +206,16 @@ describe("ThreadInbox", () => {
     expect(
       within(screen.getByRole("list", { name: "Grandchildren of Carrier child" })).getByText("Failed grandchild"),
     ).toBeDefined();
-    expect(screen.getByRole("button", { name: /6 child threads/ }).getAttribute("aria-expanded")).toBe("false");
+    // Those rows read as open, so the chevron closes them, working children included.
+    const badge = screen.getByRole("button", { name: /6 child threads/ });
+    expect(badge.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(badge);
+    expect(screen.queryByRole("list", { name: "Child threads" })).toBeNull();
+    expect(badge.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(badge);
+    expect(within(screen.getByRole("list", { name: "Child threads" })).getByText("Idle child")).toBeDefined();
+    expect(badge.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("can hide children that need attention while their section is collapsed", async () => {

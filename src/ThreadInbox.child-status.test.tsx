@@ -135,6 +135,7 @@ describe("ThreadInbox", () => {
         planning: minute - 5 * 60_000,
       }),
     );
+    window.localStorage.setItem("bb-sidebar:child-expansion:v1", JSON.stringify(["parent"]));
     const rendered = render([
       thread({ id: "parent", title: "Parent" }),
       thread({
@@ -193,8 +194,6 @@ describe("ThreadInbox", () => {
     const badge = screen.getByRole("button", {
       name: "7 child threads, 1 failed, 2 need you, 1 done, 2 working",
     });
-    fireEvent.click(badge);
-
     expect(badge.getAttribute("aria-expanded")).toBe("true");
     expect(badge.querySelector('[data-icon="ChevronUp"]')).not.toBeNull();
     const childList = screen.getByRole("list", { name: "Child threads" });
@@ -340,20 +339,22 @@ describe("ThreadInbox", () => {
       }),
     ]);
 
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "1 child thread, 1 failed, 1 need you, 1 working",
-      }),
-    );
+    // Every row here has a status, so the collapsed tree already shows them all.
+    expect(
+      screen
+        .getByRole("button", { name: "1 child thread, 1 failed, 1 need you, 1 working" })
+        .getAttribute("aria-expanded"),
+    ).toBe("true");
     const childList = screen.getByRole("list", { name: "Child threads" });
     const childRow = within(childList)
       .getByRole("link", { name: "Open child thread: Busy child, Working · 5m" })
       .closest("[data-child-thread-row]") as HTMLElement;
-    const disclosure = within(childRow).getByRole("button", {
-      name: "Show 2 grandchild threads for Busy child, 1 failed, 1 need you",
-    });
+    expect(
+      within(childRow).getByRole("button", {
+        name: "Hide 2 grandchild threads for Busy child, 1 failed, 1 need you",
+      }),
+    ).toBeDefined();
     expect(within(childRow).getByText("Working · 5m")).toBeDefined();
-    fireEvent.click(disclosure);
 
     const grandchildList = screen.getByRole("list", {
       name: "Grandchildren of Busy child",

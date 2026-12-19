@@ -83,8 +83,8 @@ describe("ThreadInbox", () => {
     }),
   ]) {
     it(`disables Archive for a busy child: ${busyChild.id}`, async () => {
+      // A busy child shows without expanding its parent.
       render([thread({ id: "parent", title: "Parent" }), { ...busyChild, parentThreadId: "parent" }]);
-      fireEvent.click(screen.getByRole("button", { name: /^1 child thread/ }));
       fireEvent.contextMenu(
         screen.getByRole("link", {
           name: `Open child thread: ${busyChild.title}${busyChild.hasPendingInteraction ? ", Needs you" : ", Working"}`,

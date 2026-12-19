@@ -15,6 +15,7 @@ import { DRAG_LIFT_CLASS } from "./drag-preview";
 import { GroupAlertDots, groupAlertPhrase } from "./GroupAlertDots";
 import { environmentLabel } from "./environment-groups";
 import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
+import type { ChildExpansionChoice } from "./child-expansion";
 
 export const SETTLED_PAGE_SIZE = 25;
 
@@ -33,7 +34,7 @@ export function CompactShelf({
   visibleThreads,
   settledLimit,
   onLoadMore,
-  expandedChildParentIds,
+  childExpansion,
 }: {
   label: string;
   icon: IconName;
@@ -44,7 +45,7 @@ export function CompactShelf({
   visibleThreads: readonly PluginSidebarThread[];
   settledLimit?: number;
   onLoadMore?: () => void;
-  expandedChildParentIds: ReadonlySet<string>;
+  childExpansion: ReadonlyMap<string, ChildExpansionChoice>;
 }) {
   const { lifecycle } = useInboxEnvironment();
   const { activeThreadId, now: clockNow } = useInboxActivity();
@@ -78,7 +79,7 @@ export function CompactShelf({
             parkedAt={lifecycle.parkedAtFor(thread)}
             wakeAt={lifecycle.wakeAtFor(thread)}
             now={now}
-            childrenExpanded={expandedChildParentIds.has(thread.id)}
+            childExpansion={childExpansion.get(thread.id) ?? "auto"}
           />
         ))}
       </ul>

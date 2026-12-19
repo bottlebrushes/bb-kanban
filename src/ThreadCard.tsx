@@ -13,6 +13,7 @@ import {
 } from "react";
 import { useSidebarThreadShortcut, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { ChildThreadBadge, ChildThreadList } from "./ChildThreadList";
+import { childDisclosure, type ChildExpansion } from "./child-expansion";
 import { Icon } from "./components/Icon";
 import { Tooltip } from "./components/Tooltip";
 import { ThreadDetailsTooltip } from "./ThreadDetailsTooltip";
@@ -66,7 +67,7 @@ export function ThreadCard({
   isWoke,
   canPark,
   childThreads,
-  childrenExpanded,
+  childExpansion,
   reorder,
   compactWhenWorking = false,
   compactAlways = false,
@@ -83,7 +84,7 @@ export function ThreadCard({
   /** False while the thread is working or blocked on the user. */
   canPark: boolean;
   childThreads: readonly PluginSidebarThread[];
-  childrenExpanded: boolean;
+  childExpansion: ChildExpansion;
   reorder?: ThreadReorderControls;
   /** Experimental: show threads with live work as a single line. */
   compactWhenWorking?: boolean;
@@ -101,8 +102,7 @@ export function ThreadCard({
     childrenByParentId: childrenByParent,
     sidebarSettings,
   } = useInboxEnvironment();
-  const { onNavigate, parkThread, settleThread, snoozeThread, acknowledgeWake, toggleChildExpansion } =
-    useInboxActions();
+  const { onNavigate, parkThread, settleThread, snoozeThread, acknowledgeWake, setChildrenOpen } = useInboxActions();
   const { now } = useInboxActivity();
   const provider = providerById.get(thread.providerId) ?? null;
   const projectName = projectNameById.get(thread.projectId) ?? null;
@@ -113,7 +113,6 @@ export function ThreadCard({
   const onSettle = () => settleThread(thread);
   const onSnooze = (until: number) => snoozeThread(thread, until);
   const onAcknowledgeWake = () => acknowledgeWake(thread.id);
-  const onToggleChildren = () => toggleChildExpansion(thread.id);
   const shortcut = useSidebarThreadShortcut(thread.id);
   const { splitProps, layout } = useSidebarThreadSplit(thread.id);
   const rowRef = useRef<HTMLLIElement>(null);
@@ -201,7 +200,14 @@ export function ThreadCard({
     onRenamingChange?.(editing);
   };
   // Collapsed cards leave their child rows behind the expansion badge.
-  const showChildrenWhenCollapsed = showRunningChildrenWhenCollapsed && !compact;
+  const children = childDisclosure(
+    childExpansion,
+    childThreads,
+    childrenByParent,
+    showRunningChildrenWhenCollapsed && !compact,
+    working,
+  );
+  const onToggleChildren = () => setChildrenOpen(thread.id, !children.open);
   const emphasis = isWoke ? "woke" : thread.isUnread ? "unread" : thread.indicator === "none" ? "read-idle" : "active";
   const canShelve = !useRowStatusRuns(thread.id) && canPark;
   const showParkActions = !isWoke && canShelve && (snoozePresets.length > 0 || !!onPark);
@@ -309,7 +315,7 @@ export function ThreadCard({
                     <ChildThreadBadge
                       threads={childThreads}
                       childrenByParent={childrenByParent}
-                      expanded={childrenExpanded}
+                      expanded={children.open}
                       controls={childListId}
                       onToggle={onToggleChildren}
                     />
@@ -483,7 +489,7 @@ export function ThreadCard({
                   <ChildThreadBadge
                     threads={childThreads}
                     childrenByParent={childrenByParent}
-                    expanded={childrenExpanded}
+                    expanded={children.open}
                     controls={childListId}
                     onToggle={onToggleChildren}
                   />
@@ -510,8 +516,8 @@ export function ThreadCard({
             <ChildThreadList
               id={childListId}
               threads={childThreads}
-              expanded={childrenExpanded}
-              showRunningChildrenWhenCollapsed={showChildrenWhenCollapsed}
+              expanded={children.expanded}
+              showRunningChildrenWhenCollapsed={children.showAttentionChildren}
               parentProjectId={thread.projectId}
             />
           ) : null}

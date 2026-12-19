@@ -1,6 +1,7 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { useInboxActions, useInboxActivity, useInboxEnvironment } from "../../InboxContext";
 import { DEFAULT_SIDEBAR_SETTINGS } from "../../sidebar-settings";
+import type { ChildExpansionChoice } from "../../child-expansion";
 import { BoardView } from "./BoardView";
 
 /**
@@ -14,11 +15,11 @@ import { BoardView } from "./BoardView";
 export function InboxBoard({
   scope,
   threads,
-  expandedChildParentIds,
+  childExpansion,
 }: {
   scope: readonly string[];
   threads: readonly PluginSidebarThread[];
-  expandedChildParentIds: ReadonlySet<string>;
+  childExpansion: ReadonlyMap<string, ChildExpansionChoice>;
 }) {
   const {
     providerById,
@@ -29,7 +30,7 @@ export function InboxBoard({
     childrenByParentId,
     pinnedProjects,
   } = useInboxEnvironment();
-  const { onNavigate, settleThread, toggleChildExpansion } = useInboxActions();
+  const { onNavigate, settleThread, setChildrenOpen } = useInboxActions();
   const { activeThreadId, now } = useInboxActivity();
   return (
     <BoardView
@@ -44,11 +45,11 @@ export function InboxBoard({
       projectIconRevision={projectIconRevision}
       onNavigate={onNavigate}
       childrenByParent={childrenByParentId}
-      expandedChildParentIds={expandedChildParentIds}
+      childExpansion={childExpansion}
       showRunningChildrenWhenCollapsed={
         sidebarSettings?.showRunningChildrenWhenCollapsed ?? DEFAULT_SIDEBAR_SETTINGS.showRunningChildrenWhenCollapsed
       }
-      onToggleChildren={toggleChildExpansion}
+      onSetChildrenOpen={setChildrenOpen}
       now={now}
       onSettleThread={settleThread}
     />
