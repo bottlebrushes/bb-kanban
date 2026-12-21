@@ -26,6 +26,7 @@ interface QueuedRow {
 async function load() {
   /** `state`: the issue's state in Linear now; `syncState`: what an issues() page reports, when `listed`. */
   const linear = { state: "s_todo", syncState: "s_todo", listed: false };
+  let created = 0;
   const thread = { status: "active" as "active" | "idle", archivedAt: null as number | null };
   const queue: QueuedRow[] = [];
   const archive = vi.fn(async () => ({ ok: true }));
@@ -61,14 +62,17 @@ async function load() {
           issues: { nodes: linear.listed ? [issueNode()] : [], pageInfo: { hasNextPage: false, endCursor: null } },
         };
       else if (query.includes("viewer")) data = { viewer: { id: "user_me", name: "Daniel" } };
-      else if (query.includes("issueCreate"))
+      else if (query.includes("issueCreate")) {
+        // The first card is TRA-1 (iss_1), the issue the sync lists; later cards get their own issues.
+        created += 1;
+        const n = created;
         data = {
           issueCreate: {
             success: true,
-            issue: { id: "iss_1", identifier: "TRA-1", url: "https://linear.app/i/TRA-1", sortOrder: 1 },
+            issue: { id: `iss_${n}`, identifier: `TRA-${n}`, url: `https://linear.app/i/TRA-${n}`, sortOrder: n },
           },
         };
-      else if (query.includes("children(")) data = { issue: { children: { nodes: [] } } };
+      } else if (query.includes("children(")) data = { issue: { children: { nodes: [] } } };
       else if (query.includes("issue(id: $id) { state")) data = { issue: { state: { id: linear.state } } };
       else if (query.includes("issueUpdate")) {
         if (input?.stateId) linear.state = linear.syncState = input.stateId;
@@ -251,6 +255,28 @@ describe("board notices to a card's thread", () => {
     await vi.waitFor(() => expect(archive).toHaveBeenCalledWith({ threadId: THREAD }));
     expect(update).toHaveBeenCalledWith({ threadId: "thr_child", parentThreadId: null });
     expect(update.mock.invocationCallOrder[0]).toBeLessThan(archive.mock.invocationCallOrder[0]!);
+  });
+
+  it("delivery-pipeline.CARD.9 tells the nearest ancestor's thread when a sub-card with no thread of its own moves", async () => {
+    const { harness, card, column, queued } = await setup();
+    const step = (await harness.behavior.callRpc("createCard", {
+      projectId: "p",
+      title: "Step one",
+      columnId: column("In Progress"),
+      parentCardId: card.id,
+    })) as BoardCard;
+    const grandchild = (await harness.behavior.callRpc("createCard", {
+      projectId: "p",
+      title: "Step one, part A",
+      columnId: column("In Progress"),
+      parentCardId: step.id,
+    })) as BoardCard;
+    await harness.behavior.callRpc("moveCard", { cardId: grandchild.id, columnId: column("QA") });
+    expect(queued()).toEqual([
+      expect.stringMatching(
+        /^\[board\] .* "Step one, part A" moved from In Progress to QA\. It is a sub-card of .* with no thread of its own, so it is this thread's/,
+      ),
+    ]);
   });
 
   it("does not announce a synced move into Done that Linear has already left", async () => {

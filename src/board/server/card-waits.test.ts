@@ -16,7 +16,7 @@ async function load() {
   let clock = 1_000_000;
   vi.spyOn(Date, "now").mockImplementation(() => (clock += 1_000));
   const thread = { status: "idle" as "active" | "idle" | "error", hasPendingInteraction: false };
-  const queue: Array<{ threadId: string; state: string; sendAt: number | null }> = [];
+  const queue: Array<{ threadId: string; state: string; sendAt: number | null; createdAt?: number }> = [];
   const sent: string[] = [];
   const children: Array<ReturnType<typeof makeThreadResponse>> = [];
   const { bb, harness } = createFakePluginHost({
@@ -188,6 +188,33 @@ describe("what a card's idle thread waits on", () => {
     await turnEnds();
     await vi.waitFor(async () => expect(await wait()).toMatchObject({ kind: "you", reason: "Its last turn failed" }));
     expect(sent).toEqual([]);
+  });
+
+  it("delivery-pipeline.CARD.10 counts a message more than an hour past due as no wait: the thread's machine did not start", async () => {
+    const { turnStarts, turnEnds, wait, queue, sent } = await setup();
+    await turnStarts();
+    queue.push({ threadId: THREAD, state: "waiting", sendAt: null, createdAt: Date.now() - 2 * 3_600_000 });
+    await turnEnds();
+    await vi.waitFor(async () =>
+      expect(await wait()).toMatchObject({
+        kind: "stalled",
+        reason: "its queued message is 2h overdue: the thread's machine did not start",
+      }),
+    );
+    // No nudge: it would only queue behind the message that cannot be delivered.
+    expect(sent).toEqual([]);
+
+    // A scheduled message less than an hour past due is still a wait.
+    queue.length = 0;
+    await turnStarts();
+    queue.push({
+      threadId: THREAD,
+      state: "scheduled",
+      sendAt: Date.now() - 30 * 60_000,
+      createdAt: Date.now() - 5 * 3_600_000,
+    });
+    await turnEnds();
+    await vi.waitFor(async () => expect((await wait())?.kind).toBe("scheduled"));
   });
 
   it("leaves cards that are not in flight alone", async () => {

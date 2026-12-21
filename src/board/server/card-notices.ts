@@ -114,8 +114,46 @@ export function createCardNotices(bb: BbPluginApi, store: BoardStore, linear: Li
     }
   }
 
+  /** delivery-pipeline.CARD.9: the nearest ancestor card that has a thread; a thread-less sub-card is its thread's work. */
+  function owningAncestor(card: CardRow): CardRow | null {
+    const seen = new Set([card.id]);
+    let parentId = card.parent_card_id;
+    while (parentId && !seen.has(parentId)) {
+      seen.add(parentId);
+      let parent: CardRow;
+      try {
+        parent = store.card(parentId);
+      } catch {
+        return null;
+      }
+      if (parent.thread_id) return parent;
+      parentId = parent.parent_card_id;
+    }
+    return null;
+  }
+
+  /** delivery-pipeline.CARD.9: a sub-card with no thread of its own moved; tell the thread whose work it is. */
+  async function notifySubCardMove(card: CardRow, from: ColumnRow, to: ColumnRow, byThreadId: string | null) {
+    const owner = owningAncestor(card);
+    const threadId = owner?.thread_id;
+    if (!owner || !threadId || byThreadId === threadId) return;
+    const thread = await bb.sdk.threads.get({ threadId }).catch(() => null);
+    if (!thread || thread.archivedAt !== null) return;
+    const identifier = card.linear_identifier ?? card.id;
+    const url = card.linear_url ? `\n${card.linear_url}` : "";
+    try {
+      await sendNotice(
+        threadId,
+        `[board] ${identifier} "${card.title}" moved from ${from.name} to ${to.name}. It is a sub-card of ${owner.linear_identifier ?? owner.id} with no thread of its own, so it is this thread's: check it in production and move it on as you would your own card (delivery-pipeline CARD.9).${url}`,
+      );
+    } catch (error) {
+      bb.log.warn(`telling ${threadId} about sub-card ${identifier} moving failed: ${errorText(error)}`);
+    }
+  }
+
   async function notifyCardMove(card: CardRow, from: ColumnRow, to: ColumnRow, byThreadId: string | null = null) {
-    if (from.id === to.id || !card.thread_id) return;
+    if (from.id === to.id) return;
+    if (!card.thread_id) return notifySubCardMove(card, from, to, byThreadId);
     const threadId = card.thread_id;
     await withdrawNotices(threadId);
     let thread: BoardThread;

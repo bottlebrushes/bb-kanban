@@ -40,6 +40,8 @@ interface WaitRow {
 
 /** One nudge per card per column in this window, so an agent that ignores it is not woken in a loop. */
 const NUDGE_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** delivery-pipeline.CARD.10: a message this far past due never reached the thread: its machine did not start. */
+const OVERDUE_MS = 60 * 60 * 1000;
 /** How often verdicts are refreshed without a turn ending (a scheduled wake passed, a question was answered). */
 const REFRESH_MS = 5 * 60 * 1000;
 
@@ -139,6 +141,14 @@ export function createCardWaits(
       const at = message.sendAt ?? now();
       return earliest === null || at < earliest ? at : earliest;
     }, null);
+    // delivery-pipeline.CARD.10: bb delivers a thread's queue in order, so when its first message is more than an
+    // hour past due the thread's machine did not start, and none of its waits will end by itself.
+    const firstDue = queued.reduce<number | null>((earliest, message) => {
+      const due = message.sendAt ?? message.createdAt;
+      return earliest === null || due < earliest ? due : earliest;
+    }, null);
+    const overdueHours =
+      firstDue !== null && now() - firstDue > OVERDUE_MS ? Math.floor((now() - firstDue) / 3_600_000) : null;
     const external = card.linear_identifier
       ? (db
           .prepare("SELECT agent, status FROM board_external_agents WHERE identifier = ? COLLATE NOCASE")
@@ -155,6 +165,9 @@ export function createCardWaits(
     } else if (declared?.declared_kind === "user") {
       verdict = "you";
       reason = declared.declared_reason;
+    } else if (overdueHours !== null) {
+      verdict = "stalled";
+      reason = `its queued message is ${overdueHours}h overdue: the thread's machine did not start`;
     } else if (nextWake !== null) {
       verdict = "scheduled";
       reason = declared?.declared_reason ?? null;
@@ -191,7 +204,8 @@ export function createCardWaits(
     }
     setVerdict(threadId, verdict, reason, verdict === "scheduled" ? nextWake : null);
     const nudged = current?.nudged_column_id === card.column_id && now() - (current.nudged_at ?? 0) < NUDGE_WINDOW_MS;
-    if (verdict === "stalled" && options.nudge && !nudged) {
+    // A nudge cannot reach a thread whose machine did not start (CARD.10); the board shows the reason instead.
+    if (verdict === "stalled" && overdueHours === null && options.nudge && !nudged) {
       try {
         const shipped = store
           .columns(card.project_id)
