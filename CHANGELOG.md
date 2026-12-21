@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Project chips.** Each project in the project filter shows as a chip; hovering one shows a close button that takes just that project out of the filter (on touch screens it is always shown). Clicking the rest of the chip still opens the picker.
+- **Switch projects from Thread Finder.** With the Thread Finder plugin, Mod+K lists projects whose name matches what you type above the threads; choosing one with Enter shows only that project in the sidebar.
 - **New subthread** in a thread's context menu, and as a command bound to Cmd+Option+N (Ctrl+Alt+N off Mac) for the open thread, opens bb's new-thread composer filed under that thread. It starts from the parent's project, model, permission mode and environment; any of them can be changed before sending. Rebind it in Keyboard Settings.
 - **Mute notifications** / **Unmute notifications** in a thread's context menu, when the Chime (Notifications & Sounds) plugin is installed. A muted thread and all of its descendants stop sending sounds, banners, and push notifications; a descendant shows **Muted by parent thread** instead.
 - **`bb sidebar settle` waits for a working thread.** An idle thread settles at once. A working thread (an agent settling itself) settles when its turn ends, so its runtime is not stopped mid-turn; a failed turn or any manual shelf choice drops the waiting settle.

@@ -155,6 +155,33 @@ test("project filter remembers multiple projects per window and All projects res
   await expect(page.getByRole("group", { name: "Pinned projects" })).toHaveCount(0);
 });
 
+test("a project chip shows its close button on hover, and the button clears the project", async ({
+  page,
+  request,
+  secondProject,
+}) => {
+  await reset(request);
+  await open(page, { width: 280 });
+  const header = page.getByRole("button", { name: /^Project scope:/ });
+  await expect(header).toHaveAccessibleName("Project scope: All projects");
+  const allProjectsHeight = await header.evaluate((element) => element.getBoundingClientRect().height);
+  await header.click();
+  await page.getByRole("row", { name: secondProject.name, exact: true }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+
+  await expect(header).toHaveAccessibleName(`Project scope: ${secondProject.name}`);
+  await expect(shelf(page, "Active").getByRole("link")).toHaveCount(1);
+  expect(await header.evaluate((element) => element.getBoundingClientRect().height)).toBe(allProjectsHeight);
+  const close = page.getByRole("button", { name: `Remove ${secondProject.name} from project filter`, exact: true });
+  await expect(close).toHaveCSS("opacity", "0");
+  await close.locator("..").hover();
+  await expect(close).toHaveCSS("opacity", "1");
+  await page.locator("[data-bb-sidebar-root]").screenshot({ path: test.info().outputPath("project-chip-hover.png") });
+  await close.click();
+  await expect(header).toHaveAccessibleName("Project scope: All projects");
+  await expect(shelf(page, "Active").getByRole("link")).toHaveCount(fixture.threads.length + 1);
+});
+
 test("custom project color styles persist after reload", async ({ page, request }) => {
   await reset(request);
   await open(page);

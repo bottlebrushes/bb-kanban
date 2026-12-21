@@ -50,6 +50,8 @@ export function ProjectScopeSelect({
   const [activeIndex, setActiveIndex] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const queryRef = useRef<HTMLInputElement>(null);
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const options = useMemo<ScopeOption[]>(
     () => [
@@ -128,41 +130,65 @@ export function ProjectScopeSelect({
     <Popover open={open} onOpenChange={handleOpenChange}>
       {/* Anchor to the whole header so Reset never changes the menu width. */}
       <PopoverAnchor asChild>
-        <div className="relative flex items-center">
-          {/* Ghost trigger: no border, no filled track — it reads as a label
-          until you hover it. */}
+        {/* Ghost header: no border, no filled track — it reads as a label
+        until you hover it. */}
+        <div
+          ref={anchorRef}
+          className="relative flex min-h-7 items-center rounded-md transition-colors duration-150 hover:bg-sidebar-accent hover:duration-0"
+        >
+          {/* The trigger fills the header beneath the chips, so their close
+          buttons are real buttons rather than controls nested in a button. */}
           <PopoverTrigger asChild>
             <button
+              ref={triggerRef}
               type="button"
               aria-haspopup="grid"
               aria-expanded={open}
               aria-label={`Project scope: ${scopeLabel}`}
               title={scopeLabel}
               onKeyDown={handleTriggerKeyDown}
-              className="flex min-h-7 min-w-0 flex-1 items-center justify-between gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-muted-foreground outline-none transition-colors duration-150 hover:bg-sidebar-accent hover:duration-0"
-            >
-              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-left">
-                {scope.length === 0
-                  ? ALL_PROJECTS_LABEL
-                  : unpinnedScope.map((id, index) => (
-                      <span key={id} className="flex min-w-0 max-w-full items-center gap-1.5">
-                        <ProjectFavicon
-                          src={projectIconUrl(id, projectIconRevision)}
-                          name={scopeNames[index]}
-                          className="size-3"
-                        />
-                        <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{scopeNames[index]}</span>
-                      </span>
-                    ))}
-                {pinnedCount > 0 ? <span>{`${unpinnedScope.length > 0 ? "+ " : ""}${pinnedLabel}`}</span> : null}
-              </span>
-              <span className="flex shrink-0 items-center gap-1.5">
-                {/* Reserve width only; the reset button must not increase the header height. */}
-                {scope.length > 0 ? <span aria-hidden className="w-6" /> : null}
-                <Icon name="ChevronDown" className="size-4 shrink-0 opacity-50" />
-              </span>
-            </button>
+              className="absolute inset-0 rounded-md outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            />
           </PopoverTrigger>
+          <div className="pointer-events-none relative flex min-w-0 flex-1 items-center justify-between gap-1 px-1.5 py-1 text-xs font-medium text-muted-foreground">
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-left">
+              {scope.length === 0
+                ? ALL_PROJECTS_LABEL
+                : unpinnedScope.map((id, index) => (
+                    // A click on the chip opens the picker like the rest of the header.
+                    <span
+                      key={id}
+                      onClick={() => triggerRef.current?.click()}
+                      className="group/chip pointer-events-auto flex min-h-5 min-w-0 max-w-full items-center gap-1 rounded-md border border-border pl-1.5 pr-0.5"
+                    >
+                      <ProjectFavicon
+                        src={projectIconUrl(id, projectIconRevision)}
+                        name={scopeNames[index]}
+                        className="size-3"
+                      />
+                      <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{scopeNames[index]}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${scopeNames[index]} from project filter`}
+                        title={`Remove ${scopeNames[index]} from project filter`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onScopeChange(scope.filter((scoped) => scoped !== id));
+                        }}
+                        className="flex size-4 shrink-0 items-center justify-center rounded-sm opacity-0 outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring group-hover/chip:opacity-100 [@media(hover:none)]:opacity-100"
+                      >
+                        <Icon name="Close" className="size-3" aria-hidden />
+                      </button>
+                    </span>
+                  ))}
+              {pinnedCount > 0 ? <span>{`${unpinnedScope.length > 0 ? "+ " : ""}${pinnedLabel}`}</span> : null}
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              {/* Reserve width only; the reset button must not increase the header height. */}
+              {scope.length > 0 ? <span aria-hidden className="w-6" /> : null}
+              <Icon name="ChevronDown" className="size-4 shrink-0 opacity-50" />
+            </span>
+          </div>
           {scope.length > 0 ? (
             <button
               type="button"
@@ -180,6 +206,11 @@ export function ProjectScopeSelect({
         className="w-[var(--radix-popover-trigger-width)] min-w-48 p-0"
         onOpenAutoFocus={(event) => {
           if (hasCoarsePointer()) event.preventDefault();
+        }}
+        // The header's chips and buttons act on the open picker; a press on
+        // them must not dismiss it first.
+        onInteractOutside={(event) => {
+          if (event.target instanceof Node && anchorRef.current?.contains(event.target)) event.preventDefault();
         }}
       >
         <div className="flex items-center gap-1.5 border-b border-border px-2">

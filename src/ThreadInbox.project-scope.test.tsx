@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, onTestFinished, vi } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
 import { inbox, thread, listProps, loadInboxApp, defaultSidebarSettings, rowLinks } from "./test-inbox";
 import { STORAGE_KEYS } from "./lib/storage-keys";
@@ -86,6 +86,47 @@ it("lets the keyboard select multiple filtered projects, toggle off the last one
   expect(screen.getByRole("button", { name: "Project scope: All projects" })).toBeDefined();
   fireEvent.keyDown(input, { key: "Escape" });
   expect(screen.queryByRole("grid", { name: "Projects" })).toBeNull();
+});
+
+it("removes a project with its chip's close button, open or closed, leaving the rest", () => {
+  sessionStorage.setItem(STORAGE_KEYS.projectScope.key, JSON.stringify(["Alpha", "Beta", "Gamma"]));
+  renderProjects();
+  fireEvent.click(screen.getByRole("button", { name: "Remove Beta from project filter" }));
+  expect(screen.getByRole("button", { name: "Project scope: Alpha + Gamma" })).toBeDefined();
+  expect(screen.queryByText("Beta thread")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Remove Beta from project filter" })).toBeNull();
+
+  openPicker();
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Remove Alpha from project filter" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove Alpha from project filter" }));
+  expect(screen.getByRole("grid", { name: "Projects" })).toBeDefined();
+  expect(within(screen.getByRole("dialog")).getByRole("status").textContent).toBe("1 project selected");
+  expect(screen.queryByText("Alpha thread")).toBeNull();
+  expect(screen.getByText("Gamma thread")).toBeDefined();
+  expect(JSON.parse(sessionStorage.getItem(STORAGE_KEYS.projectScope.key)!)).toEqual(["Gamma"]);
+});
+
+it("switches to one project, or back to all, when Thread Finder asks", () => {
+  sessionStorage.setItem(STORAGE_KEYS.projectScope.key, JSON.stringify(["Alpha", "Gamma"]));
+  renderProjects();
+  // Thread Finder reads a canceled event as handled, and otherwise opens the project's page.
+  const request = (projectId: string | null) => {
+    let unhandled = true;
+    act(() => {
+      unhandled = window.dispatchEvent(
+        new CustomEvent("bb-sidebar:project-scope-command", { detail: { projectId }, cancelable: true }),
+      );
+    });
+    return unhandled;
+  };
+
+  expect(request("Beta")).toBe(false);
+  expect(screen.getByRole("button", { name: "Project scope: Beta" })).toBeDefined();
+  expect(screen.getByText("Beta thread")).toBeDefined();
+  expect(screen.queryByText("Alpha thread")).toBeNull();
+  expect(screen.queryByText("Gamma thread")).toBeNull();
+  expect(request(null)).toBe(false);
+  for (const { name } of projects) expect(screen.getByText(`${name} thread`)).toBeDefined();
 });
 
 it("keeps selection usable when session storage is unavailable", () => {
