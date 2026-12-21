@@ -146,7 +146,11 @@ export function createBoardServer(bb: BbPluginApi, db: Database.Database): Board
 
   const publish = () => bb.realtime.publish(BOARD_CHANNEL, {});
   waits.register();
-  const externalAgents = createExternalAgents(db, publish);
+  const externalAgents = createExternalAgents(db, publish, (identifier) => {
+    void waits.refreshCard(identifier).catch((error: unknown) => {
+      bb.log.warn(`judging card ${identifier} failed: ${error instanceof Error ? error.message : String(error)}`);
+    });
+  });
   const titles = createTitleSync(bb, store, linear, publish);
   const threadLinks = createThreadLinks(bb, db);
   const chip = createCardChip(bb, store, threadLinks, {

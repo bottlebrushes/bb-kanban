@@ -1,7 +1,13 @@
+import Database from "better-sqlite3";
+import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import plugin from "../../server";
 import type { BoardCard, BoardSnapshot } from "../contract";
+import { createCardWaits } from "./card-waits";
+import { createExternalAgents } from "./external-agents";
+import { BOARD_MIGRATIONS } from "./migrations";
+import { BoardStore } from "./store";
 
 const THREAD = "thr_card";
 
@@ -194,5 +200,57 @@ describe("what a card's idle thread waits on", () => {
     await turnEnds();
     expect(await wait()).toBeNull();
     expect(sent.filter((text) => text.includes("nothing that will wake it"))).toEqual([]);
+  });
+});
+
+describe("a card an outside agent works", () => {
+  it("follows the agent's report: waiting and failed need you, working carries on, a cleared report is stalled", async () => {
+    const db = new Database(":memory:");
+    for (const statement of BOARD_MIGRATIONS) db.exec(statement);
+    const store = new BoardStore(db, () => 1_000_000);
+    const started = store.ensureColumns("p").find((column) => column.category === "started")!;
+    db.prepare("INSERT OR IGNORE INTO board_projects (project_id) VALUES (?)").run("p");
+    db.prepare("UPDATE board_projects SET agent_instructions_enabled = 1 WHERE project_id = ?").run("p");
+    store.insertCard({
+      projectId: "p",
+      columnId: started.id,
+      title: "A Slack request",
+      threadId: THREAD,
+      linear: { issueId: "issue-7", identifier: "TRA-7", url: "https://linear.app/x/TRA-7" },
+    });
+    const bb = {
+      sdk: {
+        threads: {
+          get: async ({ threadId }: { threadId: string }) =>
+            makeThreadResponse({ id: threadId, projectId: "p", status: "idle" }),
+          list: async () => [],
+          queuedMessages: { list: async () => [] },
+        },
+      },
+      log: { warn: () => undefined },
+    } as unknown as BbPluginApi;
+    const waits = createCardWaits(bb, store, db, { sendNotice: async () => undefined, publish: () => undefined });
+    let judged: Promise<void> = Promise.resolve();
+    const agents = createExternalAgents(
+      db,
+      () => undefined,
+      (identifier) => {
+        judged = waits.refreshCard(identifier);
+      },
+    );
+    const context = {
+      experimental_caller: { kind: "plugin", pluginId: "auto-daniel" },
+      experimental_signal: new AbortController().signal,
+    } as const;
+    const report = async (status: "working" | "waiting" | "failed" | null) => {
+      agents.rpc["board.v1.externalAgent"]({ identifier: "tra-7", agent: "auto-daniel", status }, context);
+      await judged;
+      return waits.waits().find((wait) => wait.threadId === THREAD) ?? null;
+    };
+
+    expect(await report("waiting")).toMatchObject({ kind: "you", reason: "auto-daniel waits on a person" });
+    expect(await report("working")).toMatchObject({ kind: "event", reason: "auto-daniel is working on it" });
+    expect(await report("failed")).toMatchObject({ kind: "you", reason: "auto-daniel failed" });
+    expect(await report(null)).toMatchObject({ kind: "stalled", reason: null });
   });
 });

@@ -8,13 +8,16 @@
 // will wake it (a PR watch, a release, an automation). A record only counts
 // for the turn it was made in. Outside services that wake threads (a PR
 // watcher) can also register their watches with `board watches`; those hold
-// until the service replaces them. A thread with none of these, whose card is
+// until the service replaces them. An outside agent that works the card from
+// elsewhere (auto-daniel, from Slack) reports its status by the card's Linear
+// identifier (external-agents.ts), and that counts as well: its bb thread only
+// mirrors the work. A thread with none of these, whose card is
 // in flight (started, or completed but not shipped), has stalled: nothing will
 // wake it. The board tells it so once per column, which makes the agent close
 // its card (Done), schedule its next check, or say what it waits on.
 import type Database from "better-sqlite3";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import type { CardWait } from "../contract";
+import type { CardWait, ExternalAgent } from "../contract";
 import { waitAge } from "../model";
 import { instructionsEnabled } from "./agent-instructions";
 import type { BoardStore, CardRow, ColumnRow } from "./store";
@@ -136,6 +139,11 @@ export function createCardWaits(
       const at = message.sendAt ?? now();
       return earliest === null || at < earliest ? at : earliest;
     }, null);
+    const external = card.linear_identifier
+      ? (db
+          .prepare("SELECT agent, status FROM board_external_agents WHERE identifier = ? COLLATE NOCASE")
+          .get(card.linear_identifier) as Pick<ExternalAgent, "agent" | "status"> | undefined)
+      : undefined;
     let verdict: CardWait["kind"];
     let reason: string | null = null;
     if (thread.status === "error") {
@@ -153,6 +161,14 @@ export function createCardWaits(
     } else if (declared?.declared_kind === "event") {
       verdict = "event";
       reason = declared.declared_reason;
+    } else if (external) {
+      // The outside agent carries on by itself while it works; waiting means a person must answer it.
+      verdict = external.status === "working" ? "event" : "you";
+      reason = {
+        working: `${external.agent} is working on it`,
+        waiting: `${external.agent} waits on a person`,
+        failed: `${external.agent} failed`,
+      }[external.status];
     } else {
       const watch = db
         .prepare("SELECT reason FROM board_thread_watches WHERE thread_id = ? ORDER BY source LIMIT 1")
@@ -229,6 +245,14 @@ export function createCardWaits(
     await judgeAll();
   }
 
+  /** Re-judge the thread of a card an outside agent just reported on, so the board shows it now. */
+  async function refreshCard(identifier: string) {
+    const threadId = store.cardByIdentifier(identifier)?.thread_id;
+    if (!threadId) return;
+    const before = row(threadId)?.verdict ?? null;
+    if ((await judge(threadId, { nudge: false })) !== before) deps.publish();
+  }
+
   /** Verdicts for the board snapshot. */
   function waits(): CardWait[] {
     return (db.prepare("SELECT * FROM board_thread_waits WHERE verdict IS NOT NULL").all() as WaitRow[]).map(
@@ -295,5 +319,5 @@ export function createCardWaits(
     });
   }
 
-  return { declare, waits, report, setWatches, register };
+  return { declare, waits, report, setWatches, refreshCard, register };
 }

@@ -26,7 +26,12 @@ interface ExternalAgents {
   list(): ExternalAgent[];
 }
 
-export function createExternalAgents(db: Database.Database, publish: () => void): ExternalAgents {
+export function createExternalAgents(
+  db: Database.Database,
+  publish: () => void,
+  /** Told each card a report changes, so what its thread waits on follows (card-waits.ts). */
+  onReport: (identifier: string) => void = () => undefined,
+): ExternalAgents {
   const rpc: ExternalAgentRpc = {
     "board.v1.externalAgent"(input, context) {
       if (context.experimental_caller.kind !== "plugin") {
@@ -45,6 +50,7 @@ export function createExternalAgents(db: Database.Database, publish: () => void)
         ).run(identifier, input.agent, input.status, input.url ?? null);
       }
       publish();
+      onReport(identifier);
       return {};
     },
     agentThreads() {
