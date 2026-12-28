@@ -37,7 +37,7 @@ async function setup(threads: ProjectThread[]) {
     threadId === "running" ? [{ type: "turn/started" }] : [],
   );
   const { bb, harness } = createFakePluginHost({
-    pluginId: "bb-sidebar",
+    pluginId: "bb-kanban",
     sdk: { threads: { list } as never },
   });
   harness.inspection.sdk.stub("threads.events.list", events as never);

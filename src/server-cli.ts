@@ -116,7 +116,7 @@ export function createServerCli(
 
   const cli = defineCli({
     name: "sidebar",
-    summary: "Snooze, settle, park, pin, and re-parent threads in the BB Sidebar",
+    summary: "Snooze, settle, park, pin, and re-parent threads in the BB Kanban",
     commands: {
       list: cliCommand({
         summary: "List threads with their sidebar shelf",

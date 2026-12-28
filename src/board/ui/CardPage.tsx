@@ -1,5 +1,5 @@
 // A board card without a thread opens here: its own page
-// (`/plugins/bb-sidebar/card/<cardId>`), so bb's back and forward walk
+// (`/plugins/bb-kanban/card/<cardId>`), so bb's back and forward walk
 // between cards and threads like any other route. The body is bb's
 // new-thread composer, seeded with the card and keeping a draft per card.
 // Sending starts the card's thread already linked to the card and its Linear

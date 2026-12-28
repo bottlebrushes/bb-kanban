@@ -1,12 +1,12 @@
-# BB Sidebar
+# BB Kanban
 
-A stable thread list for [bb](https://github.com/get-bb/bb). Threads stay where you put them while status, snooze, and settle actions remain close at hand.
+A Kanban board of your [bb](https://github.com/get-bb/bb) threads and Linear cards, built into the thread sidebar. Drag the sidebar wide and it is a board; drag it narrow and it is a list.
 
-![BB Sidebar in light mode](docs/screenshots/sidebar-light.jpeg)
+![BB Kanban board](docs/screenshots/board.png)
 
-![BB Sidebar in dark mode](docs/screenshots/sidebar-dark.jpeg)
+![BB Kanban as a list, dark mode](docs/screenshots/sidebar-dark.jpeg)
 
-![BB Sidebar empty state](docs/screenshots/sidebar-empty.jpeg)
+BB Kanban is a fork of [BB Sidebar](https://github.com/yusuf8834/bb-sidebar) by Yusuf Akbulut. It adds the board, Linear sync, the Linear card in each thread's header, and the `board_*` agent tools. Everything else BB Sidebar did at the point of the fork (0.3.12) is still here.
 
 ## Features
 
@@ -32,7 +32,7 @@ A stable thread list for [bb](https://github.com/get-bb/bb). Threads stay where 
 - Name threads bb left untitled, such as those whose first prompt is shorter than five words, with up to three background attempts
 - Sort under submenu on thread cards to file a thread under another project in the sidebar
 - A board: drag the sidebar past bb's usual maximum (460 px) and it turns into a Kanban board of every thread and card; shrink it back and the list returns. Double-click the resize handle to switch between the two
-- Board columns per project: local columns edited in **Settings > BB Sidebar > Board**, or a Linear team's workflow states with two-way sync (moves, new cards, titles, priorities, blockers, and sub-items go to Linear; Linear changes arrive within about 20 seconds)
+- Board columns per project: local columns edited in **Settings > BB Kanban > Board**, or a Linear team's workflow states with two-way sync (moves, new cards, titles, priorities, blockers, and sub-items go to Linear; Linear changes arrive within about 20 seconds)
 - Drag a column header to move the column: with one project on the board this reorders that project's columns (kept across Linear syncs); with several projects the merged order is saved per browser
 - Per-project card-thread defaults (**Edit > Card threads**, or `bb sidebar board card-threads`): the bb project and environment a card's thread starts in, e.g. Linear cards from `trace-frontend` started in a monorepo on boxes.dev
 - Agent instructions per project (**Edit > Agent instructions**, or `bb sidebar board instructions`): a thread that works a board's cards is told to move its card to the start column (In Progress) as soon as it begins and to keep it current, plus that board's own workflow text. On by default for Linear-linked boards; it reaches threads in the board's project, in the project its card threads start in, and in any project whose threads have linked its cards
@@ -59,12 +59,26 @@ Use **New subthread** in a thread's context menu, or press Cmd+Option+N (Ctrl+Al
 ## Install
 
 ```sh
-bb plugin install git:https://github.com/yusuf8834/bb-sidebar.git
+bb plugin install bb-kanban
+bb settings ui set sidebar.threadListProvider bb-kanban/inbox
 ```
 
 Requires bb 0.49.0 or later. Pull request badges and automatic settling read pull request status from bb's bundled GitHub PR Status plugin. While it is disabled, badges are hidden and threads with a workspace are not settled automatically.
 
-Then choose **BB Sidebar** under **Settings > Appearance > Sidebar**.
+### Link a project to Linear
+
+Create a personal API key in Linear (**Settings > Security & access**), then:
+
+```sh
+bb plugin config bb-kanban set linearApiKey <key>
+bb sidebar board linear <bb project id> <Linear team key>
+```
+
+`bb project list` prints project ids. The same settings are in **Settings > BB Kanban > Board**.
+
+### Coming from BB Sidebar
+
+BB Kanban replaces BB Sidebar: both add the `bb sidebar` command, so disable one before you enable the other (`bb plugin disable bb-sidebar`). Browser preferences such as widths and sorting carry over. Snoozed, settled and parked threads, board links and the Linear key live in each plugin's own storage and do not.
 
 ## Development
 

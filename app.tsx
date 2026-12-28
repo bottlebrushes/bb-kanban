@@ -1,4 +1,4 @@
-// BB Sidebar: a shelved, manually ordered replacement for bb's thread list.
+// BB Kanban: a shelved, manually ordered replacement for bb's thread list.
 // Manual order stays fixed until the user moves a row. Optional views can sort
 // by activity, creation date, or project without changing the saved order.
 import { definePluginApp } from "@get-bb/plugin-sdk/app";
@@ -22,7 +22,7 @@ export default definePluginApp((app) => {
 
   app.slots.experimental_threadList({
     id: "inbox",
-    title: "BB Sidebar",
+    title: "BB Kanban",
     description: "Shelves, project filtering, manual ordering, and optional sorted views.",
     component: ThreadInbox,
   });

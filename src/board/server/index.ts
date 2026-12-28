@@ -162,7 +162,7 @@ export function createBoardServer(bb: BbPluginApi, db: Database.Database): Board
     return (await bb.sdk.projects.list({ includePersonal: true })).map((project) => project.id);
   }
 
-  /** The project a thread's card belongs to: bb-sidebar's "Sort under" choice, else bb's. */
+  /** The project a thread's card belongs to: the sidebar's "Sort under" choice, else bb's. */
   async function threadProjectId(threadId: string): Promise<string> {
     const override = db.prepare("SELECT project_id FROM thread_projects WHERE thread_id = ?").get(threadId) as
       | { project_id: string }

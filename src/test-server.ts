@@ -224,7 +224,7 @@ export async function loadPlugin({
   getSettings?: BbPluginApi["sdk"]["plugins"]["getSettings"];
 } = {}) {
   const { bb, harness } = createFakePluginHost({
-    pluginId: "bb-sidebar",
+    pluginId: "bb-kanban",
     sdk: {
       ...(getSettings && { plugins: { getSettings } }),
       projects: { list: async () => projectsWith([projectThread({ id: "thr_1" })]) },

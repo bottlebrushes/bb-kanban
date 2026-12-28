@@ -12,7 +12,7 @@ const graphqlResponseSchema = z.object({
 
 class LinearNotConfiguredError extends Error {
   constructor() {
-    super("Linear API key is not set: bb plugin config bb-sidebar set linearApiKey <key>");
+    super("Linear API key is not set: bb plugin config bb-kanban set linearApiKey <key>");
   }
 }
 

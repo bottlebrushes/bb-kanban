@@ -1,4 +1,4 @@
-# Working in bb-sidebar
+# Working in bb-kanban
 
 Behavior-preserving refactors only unless the task says otherwise. Keep test
 meaning intact.
@@ -192,9 +192,9 @@ access are checked by `src/storage-keys.test.ts`.
   annotations except in `ports-host.test.ts` (Vitest's `importOriginal`;
   regular imports there still need type-only syntax when used only as types).
 
-## bb versions: daily check and bump pull request
+## bb versions: compatibility check and bump pull request
 
-bb ships a stable release about weekly and a nightly daily. Two scheduled
+bb ships a stable release about weekly and a nightly daily. Two manually started
 workflows follow it. Their logic is in `scripts/bb-compat/` (tested by
 `npm run test:scripts`, part of `npm run check`); the YAML only calls it.
 

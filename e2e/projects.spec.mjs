@@ -187,7 +187,7 @@ test("custom project color styles persist after reload", async ({ page, request 
   await open(page);
   try {
     await page.getByRole("button", { name: /^Settings \(/ }).click();
-    await page.getByRole("link", { name: "BB Sidebar", exact: true }).click();
+    await page.getByRole("link", { name: "BB Kanban", exact: true }).click();
     await page.getByRole("switch", { name: "Project colors", exact: true }).check();
     await page.getByRole("combobox", { name: "Show project stripes in", exact: true }).selectOption("full");
     await expect.poll(async () => (await rpc(request, "getSidebarSettings")).projectColorsEnabled).toBe(true);

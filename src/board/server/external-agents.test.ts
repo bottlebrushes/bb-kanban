@@ -20,7 +20,7 @@ describe("board.v1.externalAgent", () => {
   async function load() {
     // A reload keeps only these options, so everything the board reads is passed here.
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: {
         projects: {
           list: async () => [

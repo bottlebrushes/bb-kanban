@@ -11,7 +11,7 @@ describe("Done guard over a card thread's child threads", () => {
 
   it("TRA-4498 refuses Done while a child thread of the card's thread holds an open card that is not a sub-item", async () => {
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: {
         projects: {
           list: async () => [

@@ -351,7 +351,7 @@ describe("board RPC and agent tools", () => {
       }),
     );
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       ...(options.linear ? { settings: { linearApiKey: "lin_test" } } : {}),
       sdk: {
         projects: {

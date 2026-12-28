@@ -494,7 +494,7 @@ export function BoardView({
             </button>
           </>
         ) : (
-          <span>Local board. Link a project to Linear in Settings → BB Sidebar → Board.</span>
+          <span>Local board. Link a project to Linear in Settings → BB Kanban → Board.</span>
         )}
       </div>
       {searching && columns.every((column) => column.cards.length === 0) ? (

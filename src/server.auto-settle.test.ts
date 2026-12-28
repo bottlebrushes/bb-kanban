@@ -23,7 +23,7 @@ describe("automatic settle evaluation", () => {
     const old = Date.now() - 4 * 86400000;
     const quiet = { createdAt: old, updatedAt: old, latestAttentionAt: old };
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: {
         plugins: {
           callRpc: pullRequestStatus(() =>
@@ -122,7 +122,7 @@ describe("automatic settle evaluation", () => {
       const entered = deferred<void>();
       const release = deferred<void>();
       const { bb, harness } = createFakePluginHost({
-        pluginId: "bb-sidebar",
+        pluginId: "bb-kanban",
         sdk: {
           projects: { list: async () => projectsWith(threads) },
           threads: { get: async ({ threadId }) => makeThreadResponse({ id: threadId }) },
@@ -170,7 +170,7 @@ describe("automatic settle evaluation", () => {
     ];
     // A reload keeps only these options, so the thread listing is passed here.
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: {
         projects: { list: async () => projectsWith(threads) },
         threads: { get: async ({ threadId }) => makeThreadResponse({ id: threadId }), list: async () => threads },
@@ -204,7 +204,7 @@ describe("automatic settle evaluation", () => {
     let parentPinned = true;
     let prOpen = false;
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: {
         projects: {
           list: async () =>
@@ -247,7 +247,7 @@ describe("automatic settle evaluation", () => {
     const quiet = { createdAt: old, updatedAt: old, latestAttentionAt: old };
     let child = projectThread({ id: "child", parentThreadId: "parent", projectId: "other", updatedAt: Date.now() });
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: {
         projects: { list: async () => projectsWith([projectThread({ id: "parent", ...quiet }), child]) },
         plugins: { getSettings: settleQuietThreads },
@@ -272,7 +272,7 @@ describe("automatic settle evaluation", () => {
   it("settles inactive threads and publishes one batched refresh", async () => {
     const old = Date.now() - 4 * 24 * 60 * 60 * 1_000;
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: {
         projects: {
           list: async () =>
@@ -316,7 +316,7 @@ describe("automatic settle evaluation", () => {
       activeWorkflowCount: 0,
     };
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: {
         projects: {
           list: async () =>
@@ -369,7 +369,7 @@ describe("automatic settle evaluation", () => {
       });
     const scans: Array<{ hostId: string; input: unknown }> = [];
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       experimental_callHostRpc: async ({ method, hostId, input }) => {
         expect(method).toBe("scan");
         scans.push({ hostId, input });
@@ -429,7 +429,7 @@ describe("automatic settle evaluation", () => {
       status: "idle" as const,
     };
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: {
         projects: {
           list: async () => projectsWith([projectThread(fields)]),
@@ -455,7 +455,7 @@ describe("automatic settle evaluation", () => {
     const environmentId = "env_shared";
     const batches: string[][] = [];
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: {
         projects: {
           list: async () =>
@@ -527,7 +527,7 @@ describe("automatic settle evaluation", () => {
       resolveFirstPullRequest = resolve;
     });
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: {
         projects: { list: async () => projectsWith([thread]) },
         plugins: {
@@ -585,7 +585,7 @@ describe("automatic settle evaluation", () => {
     const batches: string[][] = [];
     const old = Date.now() - 30 * 24 * 60 * 60_000;
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: {
         projects: {
           list: async () =>
@@ -623,7 +623,7 @@ describe("automatic settle evaluation", () => {
     const batches: string[][] = [];
     let held: ReturnType<typeof deferred<void>> | null = null;
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: {
         projects: {
           list: async () =>
@@ -670,7 +670,7 @@ describe("automatic settle evaluation", () => {
     const old = Date.now() - 4 * 24 * 60 * 60 * 1_000;
     let pinnedAt: number | null = null;
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: {
         projects: {
           list: async () =>

@@ -76,7 +76,7 @@ export interface LayoutColumn {
 interface LayoutInput {
   snapshot: BoardSnapshot;
   /**
-   * Every thread, with bb-sidebar's "Sort under" project already applied. A
+   * Every thread, with the sidebar's "Sort under" project already applied. A
    * card's thread is looked up here whatever its project: work on a
    * trace-frontend card often runs in a trace-backend thread.
    */

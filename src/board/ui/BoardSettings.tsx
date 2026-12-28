@@ -23,7 +23,7 @@ interface LinearOptions {
   projects: Array<{ id: string; name: string; teamIds: string[] }>;
 }
 
-/** Settings → BB Sidebar → Board: each project's Linear link or local columns. */
+/** Settings → BB Kanban → Board: each project's Linear link or local columns. */
 export function BoardSettings() {
   const { projects } = useSidebarThreads();
   const { snapshot, error } = useBoard();
@@ -51,7 +51,7 @@ export function BoardSettings() {
         {snapshot && !snapshot.linearConfigured ? (
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
             Linear sync needs an API key:{" "}
-            <code className="rounded bg-muted px-1">bb plugin config bb-sidebar set linearApiKey &lt;key&gt;</code>
+            <code className="rounded bg-muted px-1">bb plugin config bb-kanban set linearApiKey &lt;key&gt;</code>
           </p>
         ) : null}
         {linearError ? <p className="mt-1 text-xs text-destructive-text">Linear: {linearError}</p> : null}

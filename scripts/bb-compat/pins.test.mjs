@@ -65,8 +65,8 @@ test("the guard rejects any change outside devDependencies", () => {
     ]);
   }
   const reformatted = bumped.replace(
-    '"keywords": ["bb-plugin", "sidebar", "threads", "inbox", "productivity"]',
-    '"keywords": [\n    "bb-plugin",\n    "sidebar",\n    "threads",\n    "inbox",\n    "productivity"\n  ]',
+    '"keywords": ["bb-plugin", "kanban", "linear", "board", "sidebar", "threads"]',
+    '"keywords": [\n    "bb-plugin",\n    "kanban",\n    "linear",\n    "board",\n    "sidebar",\n    "threads"\n  ]',
   );
   assert.deepEqual(guardPackageJson(original, reformatted, allowed), [
     "package.json changed outside devDependencies (formatting or key order)",

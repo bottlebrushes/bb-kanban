@@ -38,8 +38,7 @@ export function CardDescription({ card }: { card: BoardCard }) {
       <Markdown
         content={card.description.replace(
           LINEAR_UPLOAD_URL,
-          (url) =>
-            `${window.location.origin}/api/v1/plugins/bb-sidebar/http/linear-upload?u=${encodeURIComponent(url)}`,
+          (url) => `${window.location.origin}/api/v1/plugins/bb-kanban/http/linear-upload?u=${encodeURIComponent(url)}`,
         )}
       />
     </div>

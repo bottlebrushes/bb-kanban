@@ -20,7 +20,7 @@ async function load() {
   const sent: string[] = [];
   const children: Array<ReturnType<typeof makeThreadResponse>> = [];
   const { bb, harness } = createFakePluginHost({
-    pluginId: "bb-sidebar",
+    pluginId: "bb-kanban",
     sdk: {
       projects: {
         list: async () => [

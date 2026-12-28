@@ -42,7 +42,7 @@ function markers(host: Host) {
 }
 
 /** An install with sidebar data from before these migrations: the first release's table and one row. */
-function existingInstall(options: Parameters<typeof createFakePluginHost>[0] = { pluginId: "bb-sidebar" }) {
+function existingInstall(options: Parameters<typeof createFakePluginHost>[0] = { pluginId: "bb-kanban" }) {
   const host = createFakePluginHost(options);
   host.bb.storage.database().exec(
     `CREATE TABLE thread_lifecycle (thread_id TEXT PRIMARY KEY, settled_at INTEGER, snoozed_until INTEGER, snoozed_at INTEGER);
@@ -52,7 +52,7 @@ function existingInstall(options: Parameters<typeof createFakePluginHost>[0] = {
 }
 
 it("gives a new install the new defaults, with automatic settling off", async () => {
-  const host = await start(createFakePluginHost({ pluginId: "bb-sidebar" }));
+  const host = await start(createFakePluginHost({ pluginId: "bb-kanban" }));
   await expect(host.harness.behavior.callRpc("getSidebarSettings", {})).resolves.toEqual({
     ...DEFAULT_SIDEBAR_SETTINGS,
     ...NEW_DEFAULTS,
@@ -113,7 +113,7 @@ it("keeps settling quiet threads for an existing install that never saved settin
 it("marks only quiet-thread settling for an install made after finished pull requests became opt-in", async () => {
   // Installed with every earlier migration, used, then upgraded to this one.
   // Later migrations follow it in the list, so it is found by its statement.
-  const host = await start(createFakePluginHost({ pluginId: "bb-sidebar" }));
+  const host = await start(createFakePluginHost({ pluginId: "bb-kanban" }));
   const db = host.bb.storage.database();
   const quietThreads = createHash("sha256").update(INSTALL_DEFAULTS_MIGRATIONS.at(-1)!).digest("hex");
   expect(db.prepare("DELETE FROM _bb_migrations WHERE statement_hash = ?").run(quietThreads).changes).toBe(1);
@@ -132,7 +132,7 @@ it("marks only quiet-thread settling for an install made after finished pull req
 it("keeps quiet-thread settling when an existing install imports legacy settings without it", async () => {
   const host = await start(
     existingInstall({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: { plugins: { getSettings: legacySettings({ snoozePresets: "20m, 6h" }) } },
     }),
   );
@@ -144,7 +144,7 @@ it("keeps quiet-thread settling when an existing install imports legacy settings
 });
 
 it.each([
-  ["a new install", () => createFakePluginHost({ pluginId: "bb-sidebar" }), true],
+  ["a new install", () => createFakePluginHost({ pluginId: "bb-kanban" }), true],
   ["an existing install", () => existingInstall(), false],
 ])("keeps saved settings as stored on %s", async (_, create, autoSettleInactive) => {
   const host = await start(create());

@@ -151,7 +151,7 @@ describe("lifecycle RPC", () => {
 
   it("migrates values from the previous flat settings form", async () => {
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: {
         plugins: {
           getSettings: async () => ({
@@ -195,8 +195,8 @@ describe("lifecycle RPC", () => {
 });
 
 it("writes only JSON and keeps historical columns unchanged across reloads", async () => {
-  const getSettings = vi.fn(async () => ({ values: {}, pluginId: "bb-sidebar" }));
-  const { bb, harness } = createFakePluginHost({ pluginId: "bb-sidebar", sdk: { plugins: { getSettings } } });
+  const getSettings = vi.fn(async () => ({ values: {}, pluginId: "bb-kanban" }));
+  const { bb, harness } = createFakePluginHost({ pluginId: "bb-kanban", sdk: { plugins: { getSettings } } });
   await plugin(bb);
   disposers.push(() => harness.lifecycle.dispose());
   const db = bb.storage.database();
@@ -226,7 +226,7 @@ it("writes only JSON and keeps historical columns unchanged across reloads", asy
 });
 
 it("defaults missing and invalid JSON fields without losing valid settings", async () => {
-  const { bb, harness } = createFakePluginHost({ pluginId: "bb-sidebar" });
+  const { bb, harness } = createFakePluginHost({ pluginId: "bb-kanban" });
   await plugin(bb);
   disposers.push(() => harness.lifecycle.dispose());
   const db = bb.storage.database();
@@ -252,7 +252,7 @@ it("defaults missing and invalid JSON fields without losing valid settings", asy
 });
 
 it.each(["", "{broken", "null", "[]", "42", '"settings"'])("defaults malformed JSON %s", async (stored) => {
-  const { bb, harness } = createFakePluginHost({ pluginId: "bb-sidebar" });
+  const { bb, harness } = createFakePluginHost({ pluginId: "bb-kanban" });
   await plugin(bb);
   disposers.push(() => harness.lifecycle.dispose());
   bb.storage.database().prepare("UPDATE sidebar_settings SET settings_json = ? WHERE id = 1").run(stored);
@@ -272,7 +272,7 @@ it.each([
   [{ threadDisplay: "dense-future", compactWorkingThreads: true }, "compact-working"],
   [{ threadDisplay: "dense-future", compactWorkingThreads: false }, "full"],
 ])("reads thread display %j from settings saved without a known value", async (stored, threadDisplay) => {
-  const { bb, harness } = createFakePluginHost({ pluginId: "bb-sidebar" });
+  const { bb, harness } = createFakePluginHost({ pluginId: "bb-kanban" });
   await plugin(bb);
   disposers.push(() => harness.lifecycle.dispose());
   bb.storage
@@ -301,7 +301,7 @@ it("keeps the legacy switch in step when thread display changes", async () => {
 });
 
 it("keeps settling finished pull requests on for installs that already had sidebar data", async () => {
-  const { bb, harness } = createFakePluginHost({ pluginId: "bb-sidebar" });
+  const { bb, harness } = createFakePluginHost({ pluginId: "bb-kanban" });
   // The shape the first release created, with one stored shelf choice.
   bb.storage.database().exec(
     `CREATE TABLE thread_lifecycle (thread_id TEXT PRIMARY KEY, settled_at INTEGER, snoozed_until INTEGER, snoozed_at INTEGER);
@@ -317,7 +317,7 @@ it("keeps settling finished pull requests on for installs that already had sideb
 
 it("shows side chats as children unless the user turned it off", async () => {
   expect(DEFAULT_SIDEBAR_SETTINGS.showSideChatsAsChildren).toBe(true);
-  const { bb, harness } = createFakePluginHost({ pluginId: "bb-sidebar" });
+  const { bb, harness } = createFakePluginHost({ pluginId: "bb-kanban" });
   await plugin(bb);
   disposers.push(() => harness.lifecycle.dispose());
   const store = bb.storage.database().prepare("UPDATE sidebar_settings SET settings_json = ? WHERE id = 1");

@@ -17,7 +17,7 @@ type Queue = ReturnType<typeof makeQueueEntry>[];
 
 async function loadWith(threads: ProjectThread[], rows: Record<string, Row>, queues: Record<string, Queue> = {}) {
   const { bb, harness } = createFakePluginHost({
-    pluginId: "bb-sidebar",
+    pluginId: "bb-kanban",
     sdk: {
       projects: { list: async () => projectsWith(threads) },
       threads: {
@@ -126,7 +126,7 @@ describe("bb sidebar list places children on their parent's shelf", () => {
 
   it("keeps a snooze that waits on the sidebar's scheduled Continue on Snoozed", async () => {
     const wake = Date.now() + HOUR_MS;
-    const continueAt = (sendAt: number, originPluginId = "bb-sidebar") =>
+    const continueAt = (sendAt: number, originPluginId = "bb-kanban") =>
       makeQueueEntry({ sendAt, originPluginId, content: [{ type: "text", text: "Continue", mentions: [] }] });
     const threads = ["scheduled", "other-time", "someone-else"].map((id) =>
       projectThread({ id, status: "error", queuedWork: "waiting", latestAttentionAt: 50 }),

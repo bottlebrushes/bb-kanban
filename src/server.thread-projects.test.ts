@@ -7,7 +7,7 @@ describe("thread project placement", () => {
   it("files a thread under another project until it is reset or deleted", async () => {
     const project = standardProject();
     const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
+      pluginId: "bb-kanban",
       sdk: {
         threads: {
           get: async ({ threadId }) => makeThreadResponse({ id: threadId, projectId: "proj_personal" }),

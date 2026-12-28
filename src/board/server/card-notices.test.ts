@@ -82,7 +82,7 @@ async function load() {
     }),
   );
   const { bb, harness } = createFakePluginHost({
-    pluginId: "bb-sidebar",
+    pluginId: "bb-kanban",
     settings: { linearApiKey: "lin_test" },
     sdk: {
       projects: {
@@ -123,7 +123,7 @@ async function load() {
         update,
         send: async ({ threadId, input }: { threadId: string; input: QueuedRow["content"] }) => {
           if (thread.status === "idle") return { ok: true, delivery: "sent" };
-          const row = { id: `qmsg_${queue.length + 1}`, threadId, originPluginId: "bb-sidebar", content: input };
+          const row = { id: `qmsg_${queue.length + 1}`, threadId, originPluginId: "bb-kanban", content: input };
           queue.push(row);
           return { ok: true, delivery: "queued", queuedMessage: row };
         },

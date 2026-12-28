@@ -1,8 +1,16 @@
 # Third-party notices
 
+## BB Sidebar
+
+BB Kanban is a fork of [BB Sidebar](https://github.com/yusuf8834/bb-sidebar), created by Yusuf Akbulut and released under the MIT License.
+
+Copyright (c) 2026 Yusuf Akbulut
+
+The original copyright notice and license terms remain in [LICENSE](LICENSE).
+
 ## bb-plugin-t3sidebar
 
-BB Sidebar includes code adapted from [bb-plugin-t3sidebar](https://github.com/SawyerHood/bb-plugin-t3sidebar), created by Sawyer Hood and released under the MIT License.
+BB Kanban includes code adapted from [bb-plugin-t3sidebar](https://github.com/SawyerHood/bb-plugin-t3sidebar), created by Sawyer Hood and released under the MIT License.
 
 Copyright (c) 2026 Michael Yong
 

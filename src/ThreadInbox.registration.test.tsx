@@ -8,7 +8,7 @@ vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
 
-describe("BB Sidebar registration", () => {
+describe("BB Kanban registration", () => {
   it("opens project settings and confirms project edits from the card menu", async () => {
     const renameProject = vi.fn(() => ({ ok: true }));
     const removeProject = vi.fn(() => ({ ok: true }));
@@ -76,7 +76,7 @@ describe("BB Sidebar registration", () => {
   it("registers exactly one thread list", () => {
     expect(app.threadLists).toHaveLength(1);
     expect(inbox.id).toBe("inbox");
-    expect(inbox.title).toBe("BB Sidebar");
+    expect(inbox.title).toBe("BB Kanban");
   });
 
   it("registers one custom settings page", () => {

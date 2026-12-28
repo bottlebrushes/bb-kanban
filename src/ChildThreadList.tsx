@@ -149,7 +149,7 @@ export function ChildThreadBadge({
 }
 
 /** Rows a sibling list shows before "Show more", and how many each press adds. */
-export const CHILD_ROWS_PAGE = 50;
+const CHILD_ROWS_PAGE = 50;
 
 type ChildThreadListProps = {
   threads: readonly PluginSidebarThread[];
