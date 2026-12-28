@@ -270,6 +270,53 @@ describe("project icons", () => {
     await expect(recovered.text()).resolves.toContain("<svg");
   });
 
+  it("stops at the first read the machine does not answer", async () => {
+    const project = standardProject();
+    const timeout = () =>
+      Object.assign(new Error("HTTP 504: Timed out waiting for command result"), {
+        status: 504,
+        code: "command_timeout",
+      });
+    let slowPath: string | null = "package.json";
+    const { bb, harness } = createFakePluginHost({
+      pluginId: "bb-sidebar",
+      sdk: {
+        projects: {
+          get: async () => project,
+          files: async () => ({ files: [], truncated: false }),
+          fileContent: async ({ path }) => {
+            throw path === slowPath ? timeout() : new Error("not found");
+          },
+        },
+      },
+    });
+    await plugin(bb);
+    disposers.push(() => harness.lifecycle.dispose());
+    const reads = () =>
+      harness.inspection.sdk.callsTo("projects.fileContent").map(([args]) => (args as { path: string }).path);
+
+    const first = await harness.behavior.fetchHttp("GET", "/project-icon?projectId=proj_1");
+    expect(first.status).toBe(503);
+    expect(first.headers.get("x-bb-sidebar-icon-missing")).toBeNull();
+    expect(reads()).toEqual(["package.json"]);
+
+    slowPath = "favicon.ico";
+    const second = await harness.behavior.fetchHttp("GET", "/project-icon?projectId=proj_1");
+    expect(second.status).toBe(503);
+    expect(reads().slice(1)).toEqual(["package.json", "favicon.svg", "favicon.ico"]);
+
+    slowPath = "index.html";
+    const third = await harness.behavior.fetchHttp("GET", "/project-icon?projectId=proj_1");
+    expect(third.status).toBe(503);
+    expect(reads().at(-1)).toBe("index.html");
+    expect(harness.inspection.sdk.callsTo("projects.files")).toEqual([]);
+
+    slowPath = null;
+    const recovered = await harness.behavior.fetchHttp("GET", "/project-icon?projectId=proj_1");
+    expect(recovered.status).toBe(404);
+    expect(recovered.headers.get("x-bb-sidebar-icon-missing")).toBe("1");
+  });
+
   it("does not reuse or cache an icon resolution that was invalidated", async () => {
     const project = standardProject();
     let oldReadStarted!: () => void;

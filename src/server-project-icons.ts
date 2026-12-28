@@ -66,6 +66,14 @@ function isMissingFileError(error: unknown): boolean {
   );
 }
 
+// The machine did not answer in time or is not connected. Every other path in
+// the project would wait just as long, and on a slow disk each read left behind
+// holds one of bb's few file threads, so the lookup stops here.
+function isHostUnresponsiveError(error: unknown): boolean {
+  if (!error || typeof error !== "object" || !("status" in error)) return false;
+  return error.status === 502 || error.status === 503 || error.status === 504;
+}
+
 function iconMimeType(path: string, reported: string): string {
   const lower = path.toLowerCase();
   if (lower.endsWith(".svg")) return "image/svg+xml";
@@ -221,14 +229,16 @@ export function createServerProjectIcons(ctx: ServerContext) {
     try {
       const manifestPath = await readManifestIconPath(projectId, environmentId);
       if (manifestPath) candidates.push(manifestPath);
-    } catch {
+    } catch (error) {
+      if (isHostUnresponsiveError(error)) throw error;
       unavailable = true;
     }
     candidates.push(...PROJECT_ICON_CANDIDATES);
     for (const candidate of new Set(candidates)) {
       try {
         icon = await tryProjectIcon(projectId, environmentId, candidate);
-      } catch {
+      } catch (error) {
+        if (isHostUnresponsiveError(error)) throw error;
         unavailable = true;
         continue;
       }
@@ -249,6 +259,7 @@ export function createServerProjectIcons(ctx: ServerContext) {
           }
           if (icon) break;
         } catch (error) {
+          if (isHostUnresponsiveError(error)) throw error;
           // Each source file is optional.
           if (!isMissingFileError(error)) unavailable = true;
         }
@@ -260,13 +271,15 @@ export function createServerProjectIcons(ctx: ServerContext) {
           if (candidates.includes(path)) continue;
           try {
             icon = await tryProjectIcon(projectId, environmentId, path);
-          } catch {
+          } catch (error) {
+            if (isHostUnresponsiveError(error)) throw error;
             unavailable = true;
             continue;
           }
           if (icon) break;
         }
-      } catch {
+      } catch (error) {
+        if (isHostUnresponsiveError(error)) throw error;
         unavailable = true;
       }
     }
